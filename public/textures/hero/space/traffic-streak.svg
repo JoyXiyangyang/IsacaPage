@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 160" fill="none">
+  <defs>
+    <linearGradient id="streak" x1="0" y1="80" x2="512" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="14%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="86%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <filter id="blur" x="-10%" y="-60%" width="120%" height="220%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+  </defs>
+  <rect x="40" y="62" width="432" height="36" rx="18" fill="url(#streak)" filter="url(#blur)" />
+</svg>
