@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { TextureLoader } from "three";
@@ -34,13 +34,19 @@ export function useHeroAssetReadiness({
   scene,
 }: UseHeroAssetReadinessParams) {
   const [readiness, setReadiness] = useState<HeroAssetReadiness>(INITIAL_READINESS);
+  const warmupStartedRef = useRef(false);
 
   useEffect(() => {
-    if (!active) {
-      setReadiness(INITIAL_READINESS);
+    warmupStartedRef.current = false;
+    setReadiness(INITIAL_READINESS);
+  }, [scene.sceneLabel]);
+
+  useEffect(() => {
+    if (!active || warmupStartedRef.current) {
       return;
     }
 
+    warmupStartedRef.current = true;
     let cancelled = false;
     const timers: number[] = [];
     const textureLoader = new TextureLoader();
@@ -70,8 +76,10 @@ export function useHeroAssetReadiness({
       markHeroProfile(mark);
       startTransition(() => {
         setReadiness((current) => ({
-          ...current,
-          ...patch,
+          astronautPrepared: current.astronautPrepared || patch.astronautPrepared === true,
+          backgroundReady: current.backgroundReady || patch.backgroundReady === true,
+          planetReady: current.planetReady || patch.planetReady === true,
+          stationPrepared: current.stationPrepared || patch.stationPrepared === true,
         }));
       });
     };
@@ -82,21 +90,14 @@ export function useHeroAssetReadiness({
       );
     };
 
-    setReadiness(INITIAL_READINESS);
-    markHeroProfile("assets:warmup-start");
-
     const queue = (work: () => void, order: number) => {
       const timer = window.setTimeout(work, order * motion.hero.assetWarmupStepMs);
       timers.push(timer);
     };
 
+    markHeroProfile("assets:warmup-start");
+
     const warmupSteps: Array<() => void> = [
-      ...backgroundTextureUrls.map((url) => () => {
-        useTexture.preload(url);
-      }),
-      ...planetTextureUrls.map((url) => () => {
-        useTexture.preload(url);
-      }),
       ...stationTextureUrls.map((url) => () => {
         useTexture.preload(url);
       }),
@@ -106,9 +107,12 @@ export function useHeroAssetReadiness({
       () => {
         useGLTF.preload(scene.assets.astronaut.modelUrl);
       },
-      () => {
-        // Escort shuttle uses local kitbash geometry only; keep the warmup order stable.
-      },
+      ...backgroundTextureUrls.map((url) => () => {
+        useTexture.preload(url);
+      }),
+      ...planetTextureUrls.map((url) => () => {
+        useTexture.preload(url);
+      }),
     ];
 
     warmupSteps.forEach((step, index) => {
@@ -131,20 +135,23 @@ export function useHeroAssetReadiness({
       });
     }, motion.hero.assetReadinessTimeoutMs);
 
-    void (async () => {
-      await loadTextures(backgroundTextureUrls);
-      commitReadiness({ backgroundReady: true }, "assets:background-ready");
-
-      await loadTextures(planetTextureUrls);
-      commitReadiness({ planetReady: true }, "assets:planet-ready");
-
-      await loadTextures(stationTextureUrls);
-      await gltfLoader.loadAsync(scene.assets.station.modelUrl).catch(() => null);
-      commitReadiness({ stationPrepared: true }, "assets:station-prepared");
-
-      await gltfLoader.loadAsync(scene.assets.astronaut.modelUrl).catch(() => null);
-      commitReadiness({ astronautPrepared: true }, "assets:astronaut-prepared");
-    })();
+    void Promise.all([
+      loadTextures(backgroundTextureUrls).then(() => {
+        commitReadiness({ backgroundReady: true }, "assets:background-ready");
+      }),
+      loadTextures(planetTextureUrls).then(() => {
+        commitReadiness({ planetReady: true }, "assets:planet-ready");
+      }),
+      Promise.all([
+        loadTextures(stationTextureUrls),
+        gltfLoader.loadAsync(scene.assets.station.modelUrl).catch(() => null),
+      ]).then(() => {
+        commitReadiness({ stationPrepared: true }, "assets:station-prepared");
+      }),
+      gltfLoader.loadAsync(scene.assets.astronaut.modelUrl).catch(() => null).then(() => {
+        commitReadiness({ astronautPrepared: true }, "assets:astronaut-prepared");
+      }),
+    ]);
 
     return () => {
       cancelled = true;

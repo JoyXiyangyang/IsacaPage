@@ -202,7 +202,18 @@ export type HeroSceneConfig = {
       orbitPhaseOffsets: readonly [number, number, number, number];
       spinPhaseOffset: number;
       frontBias: number;
-      brightnessBoost: number;
+      materialTuning: {
+        textureAnisotropy: number;
+        fabricRoughness: number;
+        fabricColorLift: number;
+        hardSurfaceRoughness: number;
+        hardSurfaceMetalness: number;
+        visorOpacity: number;
+        visorTransmission: number;
+        visorRoughness: number;
+        detailLightIntensity: number;
+        detailLightDistance: number;
+      };
       hiddenNodeNames?: readonly string[];
       hiddenMaterialNames?: readonly string[];
       revealDelay: number;
@@ -215,6 +226,9 @@ export type HeroSceneConfig = {
         color: string;
         metalness: number;
         roughness: number;
+        detailRepeat: number;
+        swayStrength: number;
+        swayLag: number;
       };
     };
     shuttle: {
@@ -228,7 +242,7 @@ export type HeroSceneConfig = {
 };
 
 export const heroSceneConfig = {
-  sceneLabel: "Orbital Poster Hero",
+  sceneLabel: "BE A HAPPY MAN",
   unsupportedLabel: "Full-Only Compatibility Gate",
   palette: {
     background: "#030812",
@@ -246,8 +260,8 @@ export const heroSceneConfig = {
     shuttleAccent: "#ff9a67",
     engineGlow: "#8bcfff",
     atmosphere: "#72cfff",
-    starCool: "#b8f0ff",
-    starWarm: "#ffca8c",
+    starCool: "#f8fbff",
+    starWarm: "#fff2e6",
     posterGlow: "#61c4ff",
     planetGlow: "#74d6ff",
     debris: "#5f7e98",
@@ -304,80 +318,54 @@ export const heroSceneConfig = {
   backgroundLayers: {
     starfield: {
       spriteUrl: "/textures/hero/space/star-soft.svg",
-      primaryCount: 2180,
-      clusterCount: 680,
-      spread: 28,
+      primaryCount: 112,
+      clusterCount: 18,
+      spread: 30,
       depth: 24,
-      size: 0.054,
-      primaryOpacity: 0.72,
-      clusterGroupCount: 6,
-      clusterRadius: 3.6,
-      clusterSpread: 2,
-      clusterSize: 0.078,
-      clusterOpacity: 0.62,
+      size: 0.034,
+      primaryOpacity: 0.84,
+      clusterGroupCount: 3,
+      clusterRadius: 2.8,
+      clusterSpread: 1.4,
+      clusterSize: 0.052,
+      clusterOpacity: 0.3,
     },
     texturedLayers: [
       {
-        key: "galaxy-backdrop",
-        textureUrl: "/textures/hero/space/galaxy-backdrop.svg",
-        color: "#a6d2ff",
-        opacity: 0.52,
-        position: [0.2, 1.04, -17.8],
-        rotation: [0.02, 0, -0.1],
-        scale: [25.4, 13.6, 1],
-        drift: [0.04, 0.025, 0],
-        pulseAmplitude: 0.012,
-        speed: 0.06,
+        key: "nebula-soft-main",
+        textureUrl: "/textures/hero/space/nebula-soft-main.svg",
+        color: "#ffffff",
+        opacity: 0.92,
+        position: [0.12, 0.18, -17.8],
+        rotation: [0.008, 0, -0.03],
+        scale: [31.2, 18.6, 1],
+        drift: [0.005, 0.003, 0],
+        pulseAmplitude: 0.002,
+        speed: 0.024,
         blendMode: "normal",
       },
       {
-        key: "nebula-cyan",
-        textureUrl: "/textures/hero/space/nebula-cyan.svg",
-        color: "#70d9ff",
-        opacity: 0.32,
-        position: [5.2, 1.92, -12.6],
-        rotation: [0.04, 0.04, 0.08],
-        scale: [9.8, 5, 1],
-        drift: [0.04, 0.025, 0],
-        pulseAmplitude: 0.016,
-        speed: 0.08,
-        blendMode: "additive",
-      },
-      {
-        key: "nebula-indigo",
-        textureUrl: "/textures/hero/space/nebula-indigo.svg",
-        color: "#8b95ff",
-        opacity: 0.28,
-        position: [-5.8, -1.18, -14.1],
-        rotation: [-0.04, -0.06, -0.14],
-        scale: [11.2, 5.8, 1],
-        drift: [0.04, 0.02, 0],
-        pulseAmplitude: 0.014,
-        speed: 0.07,
-        blendMode: "additive",
-      },
-      {
-        key: "dust-amber",
-        textureUrl: "/textures/hero/space/dust-amber.svg",
-        color: "#ff9b73",
-        opacity: 0.18,
-        position: [4.2, -1.62, -11.8],
-        rotation: [0.03, 0.02, -0.18],
-        scale: [7.8, 3, 1],
-        drift: [0.025, 0.018, 0],
-        pulseAmplitude: 0.014,
-        speed: 0.1,
-        blendMode: "additive",
+        key: "nebula-soft-haze",
+        textureUrl: "/textures/hero/space/nebula-soft-haze.svg",
+        color: "#ffffff",
+        opacity: 0.48,
+        position: [7.1, -0.12, -15.6],
+        rotation: [0, 0, -0.05],
+        scale: [20.8, 12.8, 1],
+        drift: [0.004, 0.002, 0],
+        pulseAmplitude: 0.002,
+        speed: 0.028,
+        blendMode: "normal",
       },
     ],
     farTraffic: {
       spriteUrl: "/textures/hero/space/traffic-streak.svg",
-      count: 12,
+      count: 0,
       spread: 6.4,
       depth: 8.2,
       lengthRange: [0.36, 0.66],
       thicknessRange: [0.04, 0.08],
-      opacityRange: [0.08, 0.18],
+      opacityRange: [0, 0],
     },
     orbitalDebris: {
       count: 0,
@@ -391,7 +379,7 @@ export const heroSceneConfig = {
   resources: {
     full: {
       stationModel: true,
-      shuttle: true,
+      shuttle: false,
       astronaut: true,
       bloom: true,
     },
@@ -493,9 +481,9 @@ export const heroSceneConfig = {
         notes:
           "Downloaded from NASA 3D Resources and re-framed as a small right-side EVA detail after the low-poly astronaut asset proved too coarse for the hero scene.",
       },
-      targetSize: 0.24,
-      anchorOffset: [1.72, 0.46, 0.86],
-      baseOffset: [2.46, 0.88, 1.42],
+      targetSize: 0.28,
+      anchorOffset: [1.8, 0.52, 0.96],
+      baseOffset: [2.34, 0.96, 1.58],
       rotation: [0.08, 1.22, -0.08],
       driftAmplitude: [0.11, 0.09, 0.08],
       driftSpeed: [0.32, 0.24, 0.21],
@@ -504,18 +492,32 @@ export const heroSceneConfig = {
       orbitMode: "front-hemisphere-patrol",
       orbitPhaseOffsets: [0, 1.5707963267948966, 3.141592653589793, 4.71238898038469],
       spinPhaseOffset: 0.38,
-      frontBias: 1.44,
-      brightnessBoost: 2.7,
+      frontBias: 1.56,
+      materialTuning: {
+        textureAnisotropy: 16,
+        fabricRoughness: 0.58,
+        fabricColorLift: 0.06,
+        hardSurfaceRoughness: 0.28,
+        hardSurfaceMetalness: 0.11,
+        visorOpacity: 0.56,
+        visorTransmission: 0.9,
+        visorRoughness: 0.12,
+        detailLightIntensity: 3.45,
+        detailLightDistance: 3.7,
+      },
       revealDelay: 220,
       tether: {
         controlOffsetA: [0.28, 0.18, 0.34],
         controlOffsetB: [-0.12, -0.02, -0.16],
-        radius: 0.008,
-        segments: 32,
-        radialSegments: 8,
-        color: "#edf4ff",
-        metalness: 0.62,
-        roughness: 0.28,
+        radius: 0.02,
+        segments: 28,
+        radialSegments: 10,
+        color: "#dfe9f5",
+        metalness: 0.18,
+        roughness: 0.58,
+        detailRepeat: 10,
+        swayStrength: 0.06,
+        swayLag: 3.8,
       },
     },
     shuttle: {
@@ -532,10 +534,4 @@ export const heroSceneConfig = {
     },
   },
 } as const satisfies HeroSceneConfig;
-
-
-
-
-
-
 

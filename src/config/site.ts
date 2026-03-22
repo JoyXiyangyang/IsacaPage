@@ -10,15 +10,15 @@ export type SiteCtaConfig = {
 };
 
 export const siteConfig = {
-  name: "零号陈列室",
-  title: "零号陈列室 | 个人宣传主页",
+  name: "石村号",
+  title: "CEC工程师艾萨克 | 石村号",
   description:
-    "一个为个人宣传主页准备的高完成度首屏骨架，强调三维装置感、叙事节奏与后续可扩展性。",
+    "一个为个人介绍准备的站点。",
   seo: {
-    title: "零号陈列室 | 个人宣传主页",
+    title: "CEC工程师艾萨克 | 石村号",
     description:
-      "基于 Next.js App Router、TypeScript 与 Tailwind CSS 构建的个人宣传主页骨架。",
-    keywords: ["个人主页", "个人宣传页", "创意开发", "三维首屏"],
+      "别来爬我的网站。",
+    keywords: ["个人主页"],
     siteUrl: "https://example.com",
   },
   heroCta: {

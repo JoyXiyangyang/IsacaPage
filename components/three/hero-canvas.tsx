@@ -1,12 +1,12 @@
 "use client";
 
 import { startTransition, useEffect, useState } from "react";
-import { AdaptiveDpr } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 
 import { HeroScene } from "@/components/three/hero-scene";
-import { markHeroProfile } from "@/lib/hero-profiler";
 import type { HeroAssetReadiness } from "@/hooks/use-hero-asset-readiness";
+import type { HeroLifecycleState } from "@/hooks/use-hero-lifecycle";
+import { markHeroProfile } from "@/lib/hero-profiler";
 import type { HeroSceneConfig, MotionConfig } from "@/src/config";
 
 type IdleWindow = Window & {
@@ -17,18 +17,25 @@ type IdleWindow = Window & {
   cancelIdleCallback?: (handle: number) => void;
 };
 
+type HeroCanvasBudget = "full" | "reduced" | "sleep";
+
 type HeroCanvasProps = {
   assetReadiness: HeroAssetReadiness;
+  lifecycle: HeroLifecycleState;
   motion: MotionConfig;
   scene: HeroSceneConfig;
 };
 
-export function HeroCanvas({ assetReadiness, motion, scene }: HeroCanvasProps) {
+export function HeroCanvas({
+  assetReadiness,
+  lifecycle,
+  motion,
+  scene,
+}: HeroCanvasProps) {
   const [stationPrepared, setStationPrepared] = useState(false);
   const [stationVisible, setStationVisible] = useState(false);
   const [astronautPrepared, setAstronautPrepared] = useState(false);
   const [astronautVisible, setAstronautVisible] = useState(false);
-  const [shuttleVisible, setShuttleVisible] = useState(false);
   const [effectsReady, setEffectsReady] = useState(false);
   const [introSettled, setIntroSettled] = useState(false);
 
@@ -37,7 +44,6 @@ export function HeroCanvas({ assetReadiness, motion, scene }: HeroCanvasProps) {
     setStationVisible(false);
     setAstronautPrepared(false);
     setAstronautVisible(false);
-    setShuttleVisible(false);
     setEffectsReady(false);
     setIntroSettled(false);
   }, [scene.sceneLabel]);
@@ -104,43 +110,6 @@ export function HeroCanvas({ assetReadiness, motion, scene }: HeroCanvasProps) {
   ]);
 
   useEffect(() => {
-    if (!stationVisible) {
-      return;
-    }
-
-    const idleWindow = window as IdleWindow;
-    let shuttleIdleHandle: number | undefined;
-
-    const timer = window.setTimeout(() => {
-      const activate = () => {
-        startTransition(() => {
-          markHeroProfile("shuttle:mount-start");
-          setShuttleVisible(true);
-        });
-      };
-
-      if (idleWindow.requestIdleCallback) {
-        shuttleIdleHandle = idleWindow.requestIdleCallback(
-          () => {
-            activate();
-          },
-          { timeout: 900 },
-        );
-        return;
-      }
-
-      activate();
-    }, motion.hero.shuttleRevealDelayMs);
-
-    return () => {
-      window.clearTimeout(timer);
-      if (shuttleIdleHandle !== undefined) {
-        idleWindow.cancelIdleCallback?.(shuttleIdleHandle);
-      }
-    };
-  }, [motion.hero.shuttleRevealDelayMs, stationVisible]);
-
-  useEffect(() => {
     if (!assetReadiness.backgroundReady) {
       return;
     }
@@ -193,22 +162,37 @@ export function HeroCanvas({ assetReadiness, motion, scene }: HeroCanvasProps) {
     };
   }, [scene.assets.station.introDuration, stationVisible]);
 
+  const renderBudget: HeroCanvasBudget =
+    lifecycle === "sleeping"
+      ? "sleep"
+      : lifecycle === "warming"
+        ? "reduced"
+        : "full";
   const progressiveIntro = !introSettled;
-  const dpr: [number, number] = progressiveIntro
-    ? [0.58, 0.78]
-    : [...motion.performance.fullDpr];
+  const dpr: [number, number] =
+    !astronautVisible && progressiveIntro
+      ? [0.58, 0.78]
+      : renderBudget === "reduced"
+        ? [0.68, 0.9]
+        : [...motion.performance.fullDpr];
+  const frameloop = renderBudget === "sleep" ? "never" : "always";
+  const bloomEnabled =
+    effectsReady &&
+    scene.resources.full.bloom &&
+    renderBudget === "full";
 
   return (
     <div className="absolute inset-0">
       <Canvas
         dpr={dpr}
+        frameloop={frameloop}
         performance={{
-          min: progressiveIntro ? 0.48 : 0.72,
+          min: progressiveIntro ? 0.48 : renderBudget === "reduced" ? 0.6 : 0.72,
           debounce: 280,
         }}
         gl={{
           alpha: true,
-          antialias: effectsReady,
+          antialias: bloomEnabled || astronautVisible,
           powerPreference: "high-performance",
         }}
       >
@@ -216,15 +200,13 @@ export function HeroCanvas({ assetReadiness, motion, scene }: HeroCanvasProps) {
           astronautPrepared={astronautPrepared && scene.resources.full.astronaut}
           astronautVisible={astronautVisible && scene.resources.full.astronaut}
           backgroundReady={assetReadiness.backgroundReady}
-          effectsEnabled={effectsReady && scene.resources.full.bloom}
+          effectsEnabled={bloomEnabled}
           planetReady={assetReadiness.planetReady}
           progressiveIntro={progressiveIntro}
           scene={scene}
-          shuttleEnabled={shuttleVisible && scene.resources.full.shuttle}
           stationPrepared={stationPrepared}
           stationVisible={stationVisible}
         />
-        <AdaptiveDpr pixelated />
       </Canvas>
     </div>
   );

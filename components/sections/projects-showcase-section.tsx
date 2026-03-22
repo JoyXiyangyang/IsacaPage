@@ -3,6 +3,7 @@
 import type {
   CSSProperties,
   KeyboardEvent,
+  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { useEffect, useMemo, useRef } from "react";
@@ -226,6 +227,8 @@ export function ProjectsShowcaseSection({
       )
     : 0;
 
+
+
   const trackHeight = Math.max(
     motion.showcase.cardHeight + 48,
     motion.showcase.scannerHeight + 40,
@@ -247,6 +250,7 @@ export function ProjectsShowcaseSection({
     "--showcase-pen-bg-glow-opacity": motion.showcase.backgroundGlowOpacity,
     "--showcase-pen-bg-glow-scale": motion.showcase.backgroundGlowScale,
     "--showcase-pen-bg-glow-cycle": `${motion.showcase.backgroundGlowCycleS}s`,
+
   };
 
   useEffect(() => {
@@ -350,8 +354,7 @@ export function ProjectsShowcaseSection({
       }
 
       pointerIdsRef.current[trackId] = event.pointerId;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      controllerRefs.current[trackId]?.startDrag(event.clientX);
+      controllerRefs.current[trackId]?.beginPointer(event.clientX);
     };
 
   const handlePointerMove =
@@ -360,7 +363,10 @@ export function ProjectsShowcaseSection({
         return;
       }
 
-      controllerRefs.current[trackId]?.onDrag(event.clientX);
+      const didDrag = controllerRefs.current[trackId]?.movePointer(event.clientX) ?? false;
+      if (didDrag && !event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
     };
 
   const releasePointer =
@@ -370,10 +376,10 @@ export function ProjectsShowcaseSection({
       }
 
       pointerIdsRef.current[trackId] = null;
+      controllerRefs.current[trackId]?.endPointer();
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
-      controllerRefs.current[trackId]?.endDrag();
     };
 
   const handleCardKeyDown = (
@@ -388,6 +394,34 @@ export function ProjectsShowcaseSection({
     navigateToItem(item);
   };
 
+  const handleCardClick = (
+    event: ReactMouseEvent<HTMLAnchorElement>,
+    item: ShowcaseItem,
+    trackId: string,
+  ) => {
+    if (controllerRefs.current[trackId]?.consumeClickSuppression()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+
+    if (event.defaultPrevented || event.detail === 0) {
+      return;
+    }
+
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    navigateToItem(item);
+  };
   return (
     <section
       id={showcase.section.id}
@@ -398,6 +432,7 @@ export function ProjectsShowcaseSection({
     >
       <div className="showcase-pen__layer showcase-pen__layer--base" aria-hidden="true" />
       <div className="showcase-pen__layer showcase-pen__layer--ambient" aria-hidden="true" />
+
       <canvas
         ref={particleCanvasRef}
         className="showcase-pen__particle-canvas"
@@ -550,12 +585,7 @@ export function ProjectsShowcaseSection({
                                 handleCardKeyDown(event, item);
                               }}
                               onClick={(event) => {
-                                if (!controllerRefs.current[lane.config.id]?.consumeClickSuppression()) {
-                                  return;
-                                }
-
-                                event.preventDefault();
-                                event.stopPropagation();
+                                handleCardClick(event, item, lane.config.id);
                               }}
                             >
                               <div className="showcase-pen__card card card-normal" aria-hidden="true">
@@ -625,23 +655,4 @@ export function ProjectsShowcaseSection({
     </section>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 

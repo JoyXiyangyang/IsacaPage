@@ -203,6 +203,8 @@ export class TrackStreamController {
   private direction: DragDirection;
   private isAnimating = true;
   private isDragging = false;
+  private isPointerPending = false;
+  private pendingPointerStartX: number | null = null;
   private lastTime = performance.now();
   private lastPointerX = 0;
   private pointerVelocity = 0;
@@ -240,13 +242,52 @@ export class TrackStreamController {
     this.frame = window.requestAnimationFrame(this.animate);
   }
 
-  startDrag(clientX: number) {
-    this.isDragging = true;
-    this.isAnimating = false;
+  beginPointer(clientX: number) {
+    this.isPointerPending = true;
+    this.pendingPointerStartX = clientX;
     this.lastPointerX = clientX;
     this.pointerVelocity = 0;
     this.dragDistance = 0;
     this.suppressClick = false;
+  }
+
+  movePointer(clientX: number) {
+    if (this.isPointerPending && !this.isDragging) {
+      const dragDistance = Math.abs(clientX - (this.pendingPointerStartX ?? clientX));
+      if (dragDistance > DRAG_CLICK_THRESHOLD_PX) {
+        this.activateDrag(clientX, dragDistance);
+      } else {
+        return false;
+      }
+    }
+
+    if (!this.isDragging) {
+      return false;
+    }
+
+    this.onDrag(clientX);
+    return true;
+  }
+
+  endPointer() {
+    this.isPointerPending = false;
+    this.pendingPointerStartX = null;
+
+    if (!this.isDragging) {
+      this.suppressClick = false;
+      return;
+    }
+
+    this.endDrag();
+  }
+
+  private activateDrag(clientX: number, initialDragDistance: number) {
+    this.isPointerPending = false;
+    this.isDragging = true;
+    this.isAnimating = false;
+    this.pointerVelocity = 0;
+    this.dragDistance = initialDragDistance;
+    this.suppressClick = initialDragDistance > DRAG_CLICK_THRESHOLD_PX;
 
     const transform = window.getComputedStyle(this.cardLine).transform;
     if (transform !== "none") {
@@ -254,10 +295,12 @@ export class TrackStreamController {
       this.position = matrix.m41;
     }
 
+    this.lastPointerX = this.pendingPointerStartX ?? clientX;
+    this.pendingPointerStartX = null;
     this.cardLine.classList.add("dragging");
   }
 
-  onDrag(clientX: number) {
+  private onDrag(clientX: number) {
     if (!this.isDragging) {
       return;
     }
@@ -271,7 +314,7 @@ export class TrackStreamController {
     this.updateCardPosition(0);
   }
 
-  endDrag() {
+  private endDrag() {
     if (!this.isDragging) {
       return;
     }
@@ -295,7 +338,6 @@ export class TrackStreamController {
 
     this.isAnimating = !this.reducedMotion;
   }
-
   consumeClickSuppression() {
     const shouldSuppress = this.suppressClick;
     this.suppressClick = false;
@@ -551,5 +593,4 @@ export class TrackStreamController {
     });
   }
 }
-
 

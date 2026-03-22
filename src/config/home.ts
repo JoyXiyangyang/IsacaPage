@@ -40,19 +40,19 @@ export type NarrativeSectionConfig = {
 
 export const homeConfig = {
   hero: {
-    eyebrow: "ORBITAL POSTER HERO / CINEMATIC WEBGL OPENING",
-    headline: "把个人主页拍成一张正在离港的轨道母舰海报。",
+    eyebrow: "ASCENSION MATRIX / AWAKENING PROTOCOL INITIATED",
+    headline: "敲全栈写智能，在无尽需求中和解生活的荒诞。",
     description:
-      "后景是一颗压住画面的蓝色大行星，前景是一座被改造成概念科幻轮廓的空间站母舰，旁侧则保留一艘更轻的小型护航艇。首屏不再绕着抽象核心体打转，而是直接给出明确的叙事和更成熟的科幻构图。",
-    posterCaption: "Next.js / React Three Fiber / 全特效 Hero / 兼容性整页 Gate",
-    scrollHint: "进入轨道档案",
+      "全栈开发兼智能体保姆。教程序思考，自己却常被生活按地摩擦。终于懂了：代码崩溃能回滚，人生抛出异常却只能硬扛。与其在死循环中找最优解，不如去晒太阳，接受不完美才是最好的补丁。",
+    posterCaption: "江大喜羊羊 / 石村战神艾萨克 / 浣熊战神里昂 / 互联网打工社畜 / Agent 赛博包工头 / 半自动代码羽化真君",
+    scrollHint: "进入视差动画",
     nav: {
       label: "个人宣传主页",
-      name: "Orbital Deck 01",
+      name: "Joy Yang Yang",
     },
   },
   unsupported: {
-    eyebrow: "FULL EFFECT HERO / COMPATIBILITY GATE",
+    eyebrow: "FULL EFFECT / COMPATIBILITY GATE",
     title: "当前环境无法进入这张全特效轨道海报。",
     checkingLabel: "检测中",
     checkingTitle: "正在确认桌面浏览器兼容性",
@@ -81,9 +81,9 @@ export const homeConfig = {
   narrative: {
     id: "narrative-motion",
     nextSectionId: "projects-showcase",
-    eyebrow: "第二幕 / 冷色瞭望",
-    headline: "太阳压进谷地尽头，群山、树海和电线把距离一层层推远。",
-    exitHint: "继续下滑，进入综合陈列。",
+    eyebrow: "智能体 / 学不会看落日",
+    headline: "任由晚风清空昨日的冗余，把沉重的执念，尽数还给落日。",
+    exitHint: "往下滑，看看我的项目与社交。",
   },
 } as const satisfies {
   hero: HeroSectionConfig;

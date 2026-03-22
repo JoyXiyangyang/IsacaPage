@@ -19,7 +19,6 @@ import {
   type Texture,
 } from "three";
 
-import { EscortShuttleRig } from "@/components/three/escort-shuttle-rig";
 import { PlanetBackdrop } from "@/components/three/planet-backdrop";
 import { StationHeroRig } from "@/components/three/station-hero-rig";
 import type { HeroSceneConfig } from "@/src/config";
@@ -32,7 +31,6 @@ type HeroSceneProps = {
   planetReady?: boolean;
   progressiveIntro?: boolean;
   scene: HeroSceneConfig;
-  shuttleEnabled?: boolean;
   stationPrepared?: boolean;
   stationVisible?: boolean;
 };
@@ -50,7 +48,6 @@ export function HeroScene({
   planetReady = false,
   progressiveIntro = false,
   scene,
-  shuttleEnabled = false,
   stationPrepared = false,
   stationVisible = false,
 }: HeroSceneProps) {
@@ -75,7 +72,6 @@ export function HeroScene({
         astronautPrepared={astronautPrepared}
         astronautVisible={astronautVisible}
         scene={scene}
-        shuttleEnabled={shuttleEnabled}
         stationPrepared={stationPrepared}
         stationVisible={stationVisible}
       />
@@ -111,14 +107,12 @@ function HeroFleetLayout({
   astronautPrepared,
   astronautVisible,
   scene,
-  shuttleEnabled,
   stationPrepared,
   stationVisible,
 }: {
   astronautPrepared: boolean;
   astronautVisible: boolean;
   scene: HeroSceneConfig;
-  shuttleEnabled: boolean;
   stationPrepared: boolean;
   stationVisible: boolean;
 }) {
@@ -165,7 +159,6 @@ function HeroFleetLayout({
         scene={scene}
         visible={stationVisible}
       />
-      {shuttleEnabled ? <EscortShuttleRig scene={scene} /> : null}
     </group>
   );
 }
@@ -633,6 +626,7 @@ function useBackgroundSpriteTextures(scene: HeroSceneConfig): BackgroundSpriteTe
     };
   }, [starSprite, trafficSprite]);
 }
+
 
 
 

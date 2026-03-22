@@ -141,6 +141,9 @@ export type MotionConfig = {
     stationRevealDelayMs: number;
     shuttleRevealDelayMs: number;
     effectsRevealDelayMs: number;
+    sleepEnterMarginPx: number;
+    wakeEnterMarginPx: number;
+    wakeDebounceMs: number;
   };
   narrative: NarrativeMotionConfig;
   showcase: ShowcaseMotionConfig;
@@ -159,6 +162,9 @@ export const motionConfig = {
     stationRevealDelayMs: 48,
     shuttleRevealDelayMs: 860,
     effectsRevealDelayMs: 1180,
+    sleepEnterMarginPx: 96,
+    wakeEnterMarginPx: 140,
+    wakeDebounceMs: 180,
   },
   narrative: {
     sectionHeightVh: 300,
@@ -276,14 +282,3 @@ export const motionConfig = {
     backgroundGlowCycleS: 78,
   },
 } as const satisfies MotionConfig;
-
-
-
-
-
-
-
-
-
-
-

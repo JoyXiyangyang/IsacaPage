@@ -4,6 +4,7 @@ import { HeroPosterOverlay } from "@/components/sections/hero-poster-overlay";
 import { HeroCanvas } from "@/components/three/hero-canvas";
 import { HeroFallbackStage } from "@/components/three/hero-fallback-stage";
 import { useHeroAssetReadiness } from "@/hooks/use-hero-asset-readiness";
+import { useHeroLifecycle } from "@/hooks/use-hero-lifecycle";
 import { useProgressiveHeroLoad } from "@/hooks/use-progressive-hero-load";
 import type {
   HeroSceneConfig,
@@ -23,6 +24,7 @@ export function Hero3DSection({
   scene,
 }: Hero3DSectionProps) {
   const { sectionRef, isVisible, mainReady } = useProgressiveHeroLoad();
+  const lifecycle = useHeroLifecycle(sectionRef, motion.hero, { disabled: !mainReady });
   const assetReadiness = useHeroAssetReadiness({
     active: isVisible,
     motion,
@@ -36,7 +38,12 @@ export function Hero3DSection({
     >
       {mainReady ? (
         <div className="hero-canvas-reveal absolute inset-0">
-          <HeroCanvas assetReadiness={assetReadiness} motion={motion} scene={scene} />
+          <HeroCanvas
+            assetReadiness={assetReadiness}
+            lifecycle={lifecycle}
+            motion={motion}
+            scene={scene}
+          />
         </div>
       ) : (
         <HeroFallbackStage scene={scene} />

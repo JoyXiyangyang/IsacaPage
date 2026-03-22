@@ -97,13 +97,13 @@ export type ShowcaseConfig = {
 export const showcaseConfig = {
   section: {
     id: "projects-showcase",
-    eyebrow: "第三幕 / Signal Drift Archive",
-    title: "把项目、成果和对外入口压进一组更贴近源项目扫描逻辑的横向卡片流。",
+    eyebrow: "幕间 / 个人项目展示",
+    title: "把留白与呼吸还给真实的生活。",
     description:
-      "第三屏保留配置驱动和程序化卡面，但运行时继续向源项目靠拢：紫色高压 scanner、轨道蓝粒子和静态纯 code 容器一起接管第三幕。",
+      "代码折叠的生活切片。",
     footer: {
       copyright: "© 2026 PERSONAL SHOWCASE / ALL RIGHTS RESERVED",
-      record: "备案信息占位 / ICP 00000000 号",
+      record: "备案信息 /  鄂ICP备2026011418号",
     },
     defaultCtaLabels: {
       project: "进入案例",
@@ -135,15 +135,15 @@ export const showcaseConfig = {
       slug: "orbital-ops-console",
       order: 1,
       layout: "feature",
-      title: "轨道指挥台 / Orbital Ops Console",
+      title: "个人博客 / 生活点滴与技术分享",
       description:
-        "为复杂系统状态、实时操作流和高信息密度品牌界面准备的指挥台案例，第三屏现在只保留系统表皮与转码信息层。",
-      tags: ["Next.js", "Realtime UI", "Motion System"],
-      status: "架构已就位",
-      href: "https://example.com/projects/orbital-ops-console",
+        "一个记录生活点滴与技术的个人博客。",
+      tags: ["HALO", "MarkDown", "Motion System"],
+      status: "可观看",
+      href: "https://isaca.cc",
       target: "_blank",
       role: "产品叙事 / 前端系统 / 视觉编排",
-      timeframe: "2026 / 案例迭代中",
+      timeframe: "2026 / 博客记录中",
       surface: {
         variant: "obsidian-top",
         palette: {
