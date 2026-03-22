@@ -28,6 +28,7 @@ type HeroSceneProps = {
   astronautVisible?: boolean;
   backgroundReady?: boolean;
   effectsEnabled?: boolean;
+  onStationHiddenMountReady?: () => void;
   planetReady?: boolean;
   progressiveIntro?: boolean;
   scene: HeroSceneConfig;
@@ -45,6 +46,7 @@ export function HeroScene({
   astronautVisible = false,
   backgroundReady = false,
   effectsEnabled = false,
+  onStationHiddenMountReady,
   planetReady = false,
   progressiveIntro = false,
   scene,
@@ -71,6 +73,7 @@ export function HeroScene({
       <HeroFleetLayout
         astronautPrepared={astronautPrepared}
         astronautVisible={astronautVisible}
+        onStationHiddenMountReady={onStationHiddenMountReady}
         scene={scene}
         stationPrepared={stationPrepared}
         stationVisible={stationVisible}
@@ -106,12 +109,14 @@ function BackgroundLayerStack({ scene }: { scene: HeroSceneConfig }) {
 function HeroFleetLayout({
   astronautPrepared,
   astronautVisible,
+  onStationHiddenMountReady,
   scene,
   stationPrepared,
   stationVisible,
 }: {
   astronautPrepared: boolean;
   astronautVisible: boolean;
+  onStationHiddenMountReady?: () => void;
   scene: HeroSceneConfig;
   stationPrepared: boolean;
   stationVisible: boolean;
@@ -155,6 +160,7 @@ function HeroFleetLayout({
       <StationHeroRig
         astronautPrepared={astronautPrepared}
         astronautVisible={astronautVisible}
+        onHiddenMountReady={onStationHiddenMountReady}
         prepared={stationPrepared}
         scene={scene}
         visible={stationVisible}
@@ -626,6 +632,9 @@ function useBackgroundSpriteTextures(scene: HeroSceneConfig): BackgroundSpriteTe
     };
   }, [starSprite, trafficSprite]);
 }
+
+
+
 
 
 

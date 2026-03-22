@@ -3,8 +3,18 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { TextureLoader } from "three";
+import {
+  NoColorSpace,
+  RepeatWrapping,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+} from "three";
 
+import {
+  primeNormalizedGlbScene,
+  type NormalizedGlbMaterialRepair,
+} from "@/components/three/normalized-glb-model";
 import { markHeroProfile } from "@/lib/hero-profiler";
 import type { HeroSceneConfig, MotionConfig } from "@/src/config";
 
@@ -85,7 +95,7 @@ export function useHeroAssetReadiness({
     };
 
     const loadTextures = async (urls: readonly string[]) => {
-      await Promise.all(
+      return Promise.all(
         urls.map((url) => textureLoader.loadAsync(url).catch(() => null)),
       );
     };
@@ -145,7 +155,22 @@ export function useHeroAssetReadiness({
       Promise.all([
         loadTextures(stationTextureUrls),
         gltfLoader.loadAsync(scene.assets.station.modelUrl).catch(() => null),
-      ]).then(() => {
+      ]).then(([stationTextures, stationGltf]) => {
+        if (stationGltf) {
+          const stationMaterialRepair = buildStationWarmupMaterialRepair(
+            scene,
+            stationTextures[0],
+          );
+          markHeroProfile("assets:station-prime-start");
+          primeNormalizedGlbScene(stationGltf.scene, {
+            materialMode: "station",
+            materialRepair: stationMaterialRepair,
+            targetSize: scene.assets.station.targetSize,
+            url: scene.assets.station.modelUrl,
+          });
+          markHeroProfile("assets:station-primed");
+        }
+
         commitReadiness({ stationPrepared: true }, "assets:station-prepared");
       }),
       gltfLoader.loadAsync(scene.assets.astronaut.modelUrl).catch(() => null).then(() => {
@@ -160,6 +185,7 @@ export function useHeroAssetReadiness({
     };
   }, [
     active,
+    scene,
     motion.hero.assetReadinessTimeoutMs,
     motion.hero.assetWarmupStepMs,
     scene.assets.astronaut.modelUrl,
@@ -168,8 +194,10 @@ export function useHeroAssetReadiness({
     scene.assets.planet.textures.normalUrl,
     scene.assets.planet.textures.roughnessUrl,
     scene.assets.planet.textures.emissiveUrl,
+    scene.assets.station.materialRepair,
     scene.assets.station.modelUrl,
     scene.assets.station.surfaceTextures.hullUrl,
+    scene.assets.station.targetSize,
     scene.backgroundLayers.farTraffic.spriteUrl,
     scene.backgroundLayers.starfield.spriteUrl,
     scene.backgroundLayers.texturedLayers,
@@ -177,3 +205,34 @@ export function useHeroAssetReadiness({
 
   return readiness;
 }
+
+function buildStationWarmupMaterialRepair(
+  scene: HeroSceneConfig,
+  hullTexture: Texture | null,
+): NormalizedGlbMaterialRepair {
+  if (!hullTexture) {
+    return { ...scene.assets.station.materialRepair };
+  }
+
+  const hullMap = hullTexture.clone();
+  hullMap.colorSpace = SRGBColorSpace;
+  hullMap.wrapS = RepeatWrapping;
+  hullMap.wrapT = RepeatWrapping;
+  hullMap.repeat.set(3.2, 2.2);
+  hullMap.needsUpdate = true;
+
+  const hullDetail = hullMap.clone();
+  hullDetail.colorSpace = NoColorSpace;
+  hullDetail.wrapS = RepeatWrapping;
+  hullDetail.wrapT = RepeatWrapping;
+  hullDetail.repeat.set(4.4, 3.2);
+  hullDetail.needsUpdate = true;
+
+  return {
+    ...scene.assets.station.materialRepair,
+    fallbackMap: hullMap,
+    fallbackDetailMap: hullDetail,
+  };
+}
+
+

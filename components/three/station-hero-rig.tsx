@@ -32,6 +32,7 @@ import type { HeroSceneConfig } from "@/src/config";
 type StationHeroRigProps = {
   astronautPrepared?: boolean;
   astronautVisible?: boolean;
+  onHiddenMountReady?: () => void;
   prepared: boolean;
   scene: HeroSceneConfig;
   visible?: boolean;
@@ -45,6 +46,7 @@ type StationSurfaceTextures = {
 export function StationHeroRig({
   astronautPrepared = false,
   astronautVisible = false,
+  onHiddenMountReady,
   prepared,
   scene,
   visible = false,
@@ -58,6 +60,7 @@ export function StationHeroRig({
       <StationFull
         astronautPrepared={astronautPrepared}
         astronautVisible={astronautVisible}
+        onHiddenMountReady={onHiddenMountReady}
         scene={scene}
         visible={visible}
       />
@@ -68,11 +71,13 @@ export function StationHeroRig({
 function StationFull({
   astronautPrepared,
   astronautVisible,
+  onHiddenMountReady,
   scene,
   visible,
 }: {
   astronautPrepared: boolean;
   astronautVisible: boolean;
+  onHiddenMountReady?: () => void;
   scene: HeroSceneConfig;
   visible: boolean;
 }) {
@@ -85,6 +90,8 @@ function StationFull({
   const spinBaseQuaternionRef = useRef(new Quaternion());
   const spinDeltaQuaternionRef = useRef(new Quaternion());
   const spinInitializedRef = useRef(false);
+  const hiddenMountReadyNotifiedRef = useRef(false);
+  const visibilityStateRef = useRef(visible);
   const currentSpinAxisRef = useRef(new Vector3(...scene.assets.station.spinAxes.primary).normalize());
   const primarySpinAxis = useMemo(
     () => new Vector3(...scene.assets.station.spinAxes.primary).normalize(),
@@ -118,12 +125,35 @@ function StationFull({
     spinDeltaQuaternionRef,
     spinInitializedRef,
     spinRef,
+    visibilityStateRef,
     visible,
   });
 
   useEffect(() => {
     markHeroProfile("station:ready");
   }, []);
+
+  useEffect(() => {
+    if (visible || hiddenMountReadyNotifiedRef.current) {
+      return;
+    }
+
+    let cancelled = false;
+    const frame = window.requestAnimationFrame(() => {
+      if (cancelled || hiddenMountReadyNotifiedRef.current) {
+        return;
+      }
+
+      hiddenMountReadyNotifiedRef.current = true;
+      markHeroProfile("station:hidden-mounted");
+      onHiddenMountReady?.();
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+    };
+  }, [onHiddenMountReady, visible]);
 
   return (
     <group
@@ -248,6 +278,7 @@ function useStationMotion({
   spinDeltaQuaternionRef,
   spinInitializedRef,
   spinRef,
+  visibilityStateRef,
   visible,
 }: {
   currentSpinAxisRef: MutableRefObject<Vector3>;
@@ -263,6 +294,7 @@ function useStationMotion({
   spinDeltaQuaternionRef: MutableRefObject<Quaternion>;
   spinInitializedRef: MutableRefObject<boolean>;
   spinRef: RefObject<Group | null>;
+  visibilityStateRef: MutableRefObject<boolean>;
   visible: boolean;
 }) {
   useFrame((state, delta) => {
@@ -276,25 +308,36 @@ function useStationMotion({
     }
 
     if (!visible) {
+      if (visibilityStateRef.current) {
+        visibilityStateRef.current = false;
+        mountStartRef.current = null;
+        progressRef.current = 0;
+        spinAngleRef.current = 0;
+        currentSpinAxisRef.current.copy(primarySpinAxis);
+
+        groupRef.current.position.set(...scene.assets.station.introTransform.position);
+        groupRef.current.rotation.set(...scene.assets.station.introTransform.rotation);
+        groupRef.current.scale.setScalar(scene.assets.station.introScale);
+
+        if (spinRef.current) {
+          spinRef.current.quaternion.copy(spinBaseQuaternionRef.current);
+        }
+
+        if (modelAnchorRef.current) {
+          modelAnchorRef.current.position.set(0.18, 0.12, 0.18);
+          modelAnchorRef.current.rotation.set(0.06, 0.03, 0.04);
+        }
+      }
+
+      return;
+    }
+
+    if (!visibilityStateRef.current) {
+      visibilityStateRef.current = true;
       mountStartRef.current = null;
       progressRef.current = 0;
       spinAngleRef.current = 0;
       currentSpinAxisRef.current.copy(primarySpinAxis);
-
-      groupRef.current.position.set(...scene.assets.station.introTransform.position);
-      groupRef.current.rotation.set(...scene.assets.station.introTransform.rotation);
-      groupRef.current.scale.setScalar(scene.assets.station.introScale);
-
-      if (spinRef.current) {
-        spinRef.current.quaternion.copy(spinBaseQuaternionRef.current);
-      }
-
-      if (modelAnchorRef.current) {
-        modelAnchorRef.current.position.set(0.18, 0.12, 0.18);
-        modelAnchorRef.current.rotation.set(0.06, 0.03, 0.04);
-      }
-
-      return;
     }
 
     const elapsed = state.clock.elapsedTime;
@@ -308,6 +351,7 @@ function useStationMotion({
       0.02,
       scene.assets.station.introDuration,
     );
+    const stableDelta = introProgress < 1 ? Math.min(delta, 1 / 45) : delta;
     const intro = scene.assets.station.introTransform;
     const settled = scene.assets.station.settledTransform;
     const breathingMix = MathUtils.smoothstep(introProgress, 0.72, 1);
@@ -319,19 +363,19 @@ function useStationMotion({
       groupRef.current.position.x,
       MathUtils.lerp(intro.position[0], settled.position[0], introProgress),
       3.8,
-      delta,
+      stableDelta,
     );
     groupRef.current.position.y = MathUtils.damp(
       groupRef.current.position.y,
       MathUtils.lerp(intro.position[1], settled.position[1], introProgress),
       3.8,
-      delta,
+      stableDelta,
     );
     groupRef.current.position.z = MathUtils.damp(
       groupRef.current.position.z,
       MathUtils.lerp(intro.position[2], settled.position[2], introProgress),
       3.8,
-      delta,
+      stableDelta,
     );
 
     groupRef.current.rotation.x = MathUtils.damp(
@@ -339,21 +383,21 @@ function useStationMotion({
       MathUtils.lerp(intro.rotation[0], settled.rotation[0], introProgress) +
         Math.sin(motionElapsed * 0.12) * 0.0024 * breathingMix,
       3.8,
-      delta,
+      stableDelta,
     );
     groupRef.current.rotation.y = MathUtils.damp(
       groupRef.current.rotation.y,
       MathUtils.lerp(intro.rotation[1], settled.rotation[1], introProgress) +
         Math.cos(motionElapsed * 0.1) * 0.0032 * breathingMix,
       3.8,
-      delta,
+      stableDelta,
     );
     groupRef.current.rotation.z = MathUtils.damp(
       groupRef.current.rotation.z,
       MathUtils.lerp(intro.rotation[2], settled.rotation[2], introProgress) +
         Math.sin(motionElapsed * 0.16 + 0.4) * 0.0018 * breathingMix,
       3.8,
-      delta,
+      stableDelta,
     );
 
     const targetScale = MathUtils.lerp(
@@ -363,7 +407,7 @@ function useStationMotion({
     );
 
     groupRef.current.scale.setScalar(
-      MathUtils.damp(groupRef.current.scale.x, targetScale, 3.8, delta),
+      MathUtils.damp(groupRef.current.scale.x, targetScale, 3.8, stableDelta),
     );
 
     if (spinRef.current) {
@@ -390,37 +434,37 @@ function useStationMotion({
         modelAnchorRef.current.position.x,
         MathUtils.lerp(0.18, 0, introProgress),
         3.8,
-        delta,
+        stableDelta,
       );
       modelAnchorRef.current.position.y = MathUtils.damp(
         modelAnchorRef.current.position.y,
         MathUtils.lerp(0.12, 0, introProgress),
         3.8,
-        delta,
+        stableDelta,
       );
       modelAnchorRef.current.position.z = MathUtils.damp(
         modelAnchorRef.current.position.z,
         MathUtils.lerp(0.18, 0, introProgress),
         3.8,
-        delta,
+        stableDelta,
       );
       modelAnchorRef.current.rotation.x = MathUtils.damp(
         modelAnchorRef.current.rotation.x,
         MathUtils.lerp(0.03, 0.012, introProgress),
         3.8,
-        delta,
+        stableDelta,
       );
       modelAnchorRef.current.rotation.y = MathUtils.damp(
         modelAnchorRef.current.rotation.y,
         MathUtils.lerp(0.01, -0.012, introProgress),
         3.8,
-        delta,
+        stableDelta,
       );
       modelAnchorRef.current.rotation.z = MathUtils.damp(
         modelAnchorRef.current.rotation.z,
         MathUtils.lerp(0.015, 0, introProgress),
         3.8,
-        delta,
+        stableDelta,
       );
     }
   });

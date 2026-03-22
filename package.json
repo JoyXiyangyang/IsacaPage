@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental false",
     "format": "prettier --write .",
     "test": "node -e \"console.log('No tests configured yet.')\"",
     "clean": "node -e \"require('node:fs').rmSync('.next',{recursive:true,force:true});require('node:fs').rmSync('tsconfig.tsbuildinfo',{force:true});\""
@@ -39,3 +39,4 @@
     "typescript": "^5.9.3"
   }
 }
+

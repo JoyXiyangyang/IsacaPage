@@ -415,12 +415,12 @@ export const heroSceneConfig = {
       rimStrength: 1.04,
     },
     station: {
-      modelUrl: "/models/hero/gateway-core.glb",
+      modelUrl: "/models/hero/gateway-core.gltf",
       credit: {
         name: "Gateway Lunar Space Station 3D Model",
         author: "NASA Conceptual Image Lab",
         license: "NASA media guidelines / generally not copyrighted",
-        notes: "Downloaded and renamed locally to gateway-core.glb; rendered with original material chains preserved where present and reduced to a clean hero composition with only retained, style-unified support structures.",
+        notes: "Converted locally from the original gateway-core.glb into gateway-core.gltf + gateway-core.bin + external PNG textures so each runtime asset stays under the 24 MB cap while preserving the original material chains and hero composition.",
       },
       surfaceTextures: {
         hullUrl: "/textures/hero/station-hull.svg",
@@ -534,4 +534,5 @@ export const heroSceneConfig = {
     },
   },
 } as const satisfies HeroSceneConfig;
+
 

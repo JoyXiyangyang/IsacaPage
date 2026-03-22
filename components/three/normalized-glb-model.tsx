@@ -42,6 +42,13 @@ type MaterialContext = {
   nodeName: string;
 };
 
+export type PreparedNormalizedSceneParams = {
+  materialMode: "planet" | "station" | "astronaut";
+  materialRepair?: NormalizedGlbMaterialRepair;
+  targetSize: number;
+  url: string;
+};
+
 type NormalizedGlbModelProps = {
   url: string;
   targetSize: number;
@@ -77,25 +84,34 @@ export function NormalizedGlbModel({
   return <primitive object={model} position={position} rotation={rotation} scale={scale} />;
 }
 
-function getPreparedNormalizedScene(
+export function primeNormalizedGlbScene(
   sourceScene: Group,
-  params: {
-    materialMode: "planet" | "station" | "astronaut";
-    materialRepair?: NormalizedGlbMaterialRepair;
-    targetSize: number;
-    url: string;
-  },
+  params: PreparedNormalizedSceneParams,
 ) {
   const cacheKey = createPreparedSceneCacheKey(params);
-  const cachedScene = preparedSceneCache.get(cacheKey);
-
-  if (cachedScene) {
-    return cachedScene.clone(true);
+  if (preparedSceneCache.has(cacheKey)) {
+    return;
   }
 
   const preparedScene = prepareNormalizedScene(sourceScene, params);
   preparedSceneCache.set(cacheKey, preparedScene);
-  return preparedScene.clone(true);
+}
+
+function getPreparedNormalizedScene(
+  sourceScene: Group,
+  params: PreparedNormalizedSceneParams,
+) {
+  const cacheKey = createPreparedSceneCacheKey(params);
+  if (!preparedSceneCache.has(cacheKey)) {
+    primeNormalizedGlbScene(sourceScene, params);
+  }
+
+  const cachedScene = preparedSceneCache.get(cacheKey);
+  if (!cachedScene) {
+    throw new Error(`Normalized GLB scene was not cached for ${params.url}`);
+  }
+
+  return cachedScene.clone(true);
 }
 
 function createPreparedSceneCacheKey({
@@ -103,12 +119,7 @@ function createPreparedSceneCacheKey({
   materialRepair,
   targetSize,
   url,
-}: {
-  materialMode: "planet" | "station" | "astronaut";
-  materialRepair?: NormalizedGlbMaterialRepair;
-  targetSize: number;
-  url: string;
-}) {
+}: PreparedNormalizedSceneParams) {
   return JSON.stringify({
     materialMode,
     materialRepair: materialRepair
@@ -157,12 +168,7 @@ function prepareNormalizedScene(
     materialMode,
     materialRepair,
     targetSize,
-  }: {
-    materialMode: "planet" | "station" | "astronaut";
-    materialRepair?: NormalizedGlbMaterialRepair;
-    targetSize: number;
-    url: string;
-  },
+  }: PreparedNormalizedSceneParams,
 ) {
   const cloned = sourceScene.clone(true);
 
@@ -544,6 +550,7 @@ function getTexture(
   const candidate = (material as unknown as Record<string, unknown>)[key];
   return candidate instanceof Texture ? candidate : null;
 }
+
 
 
 

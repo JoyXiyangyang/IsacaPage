@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 
 import { HeroScene } from "@/components/three/hero-scene";
@@ -33,6 +33,7 @@ export function HeroCanvas({
   scene,
 }: HeroCanvasProps) {
   const [stationPrepared, setStationPrepared] = useState(false);
+  const [stationMountedReady, setStationMountedReady] = useState(false);
   const [stationVisible, setStationVisible] = useState(false);
   const [astronautPrepared, setAstronautPrepared] = useState(false);
   const [astronautVisible, setAstronautVisible] = useState(false);
@@ -41,6 +42,7 @@ export function HeroCanvas({
 
   useEffect(() => {
     setStationPrepared(false);
+    setStationMountedReady(false);
     setStationVisible(false);
     setAstronautPrepared(false);
     setAstronautVisible(false);
@@ -59,6 +61,12 @@ export function HeroCanvas({
     });
   }, [assetReadiness.stationPrepared]);
 
+  const handleStationHiddenMountReady = useCallback(() => {
+    startTransition(() => {
+      setStationMountedReady(true);
+    });
+  }, []);
+
   useEffect(() => {
     if (!assetReadiness.astronautPrepared || !scene.resources.full.astronaut) {
       return;
@@ -71,7 +79,7 @@ export function HeroCanvas({
   }, [assetReadiness.astronautPrepared, scene.resources.full.astronaut]);
 
   useEffect(() => {
-    if (!stationPrepared) {
+    if (!stationPrepared || !stationMountedReady) {
       return;
     }
 
@@ -85,7 +93,7 @@ export function HeroCanvas({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [motion.hero.stationRevealDelayMs, stationPrepared]);
+  }, [motion.hero.stationRevealDelayMs, stationMountedReady, stationPrepared]);
 
   useEffect(() => {
     if (!stationVisible || !astronautPrepared || !scene.resources.full.astronaut) {
@@ -201,6 +209,7 @@ export function HeroCanvas({
           astronautVisible={astronautVisible && scene.resources.full.astronaut}
           backgroundReady={assetReadiness.backgroundReady}
           effectsEnabled={bloomEnabled}
+          onStationHiddenMountReady={handleStationHiddenMountReady}
           planetReady={assetReadiness.planetReady}
           progressiveIntro={progressiveIntro}
           scene={scene}
