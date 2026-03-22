@@ -8,24 +8,51 @@ type HomeUnsupportedStageProps = {
   scene: HeroSceneConfig;
 };
 
+function resolveUnsupportedCopy(
+  config: UnsupportedHomeConfig,
+  reason: HeroUnsupportedReason | null,
+) {
+  if (reason === null) {
+    return {
+      statusLabel: config.checkingLabel,
+      title: config.checkingTitle,
+      description: config.checkingDescription,
+      accessHint: config.checkingDescription,
+    };
+  }
+
+  if (reason === "device") {
+    return {
+      statusLabel: config.deviceLabel,
+      title: config.title,
+      description: config.deviceDescription,
+      accessHint: config.deviceHint,
+    };
+  }
+
+  if (reason === "webgl") {
+    return {
+      statusLabel: config.webglLabel,
+      title: config.title,
+      description: config.webglDescription,
+      accessHint: config.webglHint,
+    };
+  }
+
+  return {
+    statusLabel: config.reducedMotionLabel,
+    title: config.title,
+    description: config.reducedMotionDescription,
+    accessHint: config.reducedMotionHint,
+  };
+}
+
 export function HomeUnsupportedStage({
   config,
   reason,
   scene,
 }: HomeUnsupportedStageProps) {
-  const statusLabel =
-    reason === null
-      ? config.checkingLabel
-      : reason === "webgl"
-        ? config.webglLabel
-        : config.reducedMotionLabel;
-  const title = reason === null ? config.checkingTitle : config.title;
-  const description =
-    reason === null
-      ? config.checkingDescription
-      : reason === "webgl"
-        ? config.webglDescription
-        : config.reducedMotionDescription;
+  const copy = resolveUnsupportedCopy(config, reason);
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#040810] text-mist">
@@ -40,23 +67,23 @@ export function HomeUnsupportedStage({
               {config.eyebrow}
             </span>
             <span className="rounded-full border border-[#7fc1ff]/24 bg-[#7fc1ff]/10 px-4 py-1.5 text-[11px] uppercase tracking-[0.28em] text-[#d7ebff]">
-              {statusLabel}
+              {copy.statusLabel}
             </span>
           </div>
 
           <div className="space-y-5">
             <h1 className="max-w-2xl text-4xl font-semibold leading-tight text-white sm:text-5xl">
-              {title}
+              {copy.title}
             </h1>
             <p className="max-w-2xl text-base leading-8 text-white/72 sm:text-lg">
-              {description}
+              {copy.description}
             </p>
           </div>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
             <div className="rounded-[1.5rem] border border-white/10 bg-white/[0.03] p-5">
               <p className="text-xs uppercase tracking-[0.3em] text-white/42">
-                建议环境
+                {config.browserRecommendationTitle}
               </p>
               <p className="mt-3 text-sm leading-7 text-white/76">
                 {config.browserRecommendation}
@@ -64,10 +91,10 @@ export function HomeUnsupportedStage({
             </div>
             <div className="rounded-[1.5rem] border border-white/10 bg-white/[0.03] p-5">
               <p className="text-xs uppercase tracking-[0.3em] text-white/42">
-                动效说明
+                {config.accessHintTitle}
               </p>
               <p className="mt-3 text-sm leading-7 text-white/76">
-                {config.reducedMotionHint}
+                {copy.accessHint}
               </p>
             </div>
           </div>

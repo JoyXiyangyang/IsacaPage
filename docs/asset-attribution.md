@@ -20,15 +20,31 @@
 | Extravehicular Mobility Unit 3D Model | `public/models/hero/astronaut-eva-realistic.glb` | [NASA 3D Resources: Extravehicular Mobility Unit](https://science.nasa.gov/3d-resources/extravehicular-mobility-unit/) | NASA Johnson Space Center / NASA 3D Resources | [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) | Official NASA EMU GLB downloaded directly from NASA 3D Resources and retuned as the small right-side EVA detail with programmatic drift and tether. |
 | Escort Shuttle Kitbash | generated in `components/three/escort-shuttle-rig.tsx` | Repository local geometry | Project local original work | Repository original work | Built from primitive geometry for easier iteration and lighter runtime cost. |
 
+## Narrative Keyart Assets
+
+| Asset | Local Path | Source | Author | License | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Firewatch Parallax Layer 0 | `public/png/parallax0.png` | User-provided Firewatch official website parallax PNG layer | Campo Santo / user-provided asset | User-confirmed reuse rights | Original backmost PNG layer provided by the user and used directly at runtime. |
+| Firewatch Parallax Layer 1 | `public/png/parallax1.png` | User-provided Firewatch official website parallax PNG layer | Campo Santo / user-provided asset | User-confirmed reuse rights | Original PNG layer provided by the user and used directly at runtime. |
+| Firewatch Parallax Layer 2 | `public/png/parallax2.png` | User-provided Firewatch official website parallax PNG layer | Campo Santo / user-provided asset | User-confirmed reuse rights | Original PNG layer provided by the user; contains the original `FIREWATCH` wordmark and shield in the source file. |
+| Firewatch Parallax Layer 2 Clean | `public/png/parallax2-clean.png` | Derived locally from `public/png/parallax2.png` | Local derivative from user-provided official PNG | User-confirmed reuse rights | Local runtime derivative used as the clean base for layer 2 while the replacement identity is rendered separately at runtime. |
+| Firewatch Parallax Layer 3 | `public/png/parallax3.png` | User-provided Firewatch official website parallax PNG layer | Campo Santo / user-provided asset | User-confirmed reuse rights | Original PNG layer provided by the user and used directly at runtime. |
+| Firewatch Parallax Layer 4 | `public/png/parallax4.png` | User-provided Firewatch official website parallax PNG layer | Campo Santo / user-provided asset | User-confirmed reuse rights | Original PNG layer provided by the user and used directly at runtime. |
+| Firewatch Parallax Layer 5 | `public/png/parallax5.png` | User-provided Firewatch official website parallax PNG layer | Campo Santo / user-provided asset | User-confirmed reuse rights | Original PNG layer provided by the user and used directly at runtime. |
+| Firewatch Parallax Layer 6 | `public/png/parallax6.png` | User-provided Firewatch official website parallax PNG layer | Campo Santo / user-provided asset | User-confirmed reuse rights | Original PNG layer provided by the user and used directly at runtime. |
+| Firewatch Parallax Layer 7 | `public/png/parallax7.png` | User-provided Firewatch official website parallax PNG layer | Campo Santo / user-provided asset | User-confirmed reuse rights | Original PNG layer provided by the user and used directly at runtime. |
+| Firewatch Parallax Layer 8 | `public/png/parallax8.png` | User-provided Firewatch official website parallax PNG layer | Campo Santo / user-provided asset | User-confirmed reuse rights | Original frontmost PNG layer provided by the user and used directly at runtime. |
+| Ishimura Identity Overlay | `public/graphics/ishimura-identity.svg` | Repository local vector | Project local original work | Repository original work | Local replacement identity used as an independent overlay above `parallax2-clean.png`, so the replacement wordmark is not baked back into the Firewatch PNG source. |
+
 ## Notes
 
-- 当前 hero 运行时使用电影写实地球材质，不再显示蓝色纯色 stand-in 外壳；运行时只保留真实地表、云层和薄大气边缘。
-- 地球表面材质已从单一 detail 语义切到独立的 normal / roughness / emissive 栈；旧 `earth-detail.jpg` 不再作为运行时资源保留。
-- 首页不再显示用户可见的 `StationProxy`；站体与 EVA 现在采用 prepared→visible 两阶段接管：资源先在隐藏态完成初始化，再进入可见时间轴，减少 reveal 当帧的重处理。
-- 空间站本地 augment 已收口为少量统一材质的双支臂；`NG_HALO` 与 `NG_HALO.001` 之类的坏节点通过规范化层隐藏。
-- Hero 右侧 EVA 现在使用 NASA EMU 宇航服模型；宇航员与可复用的程序化缆绳几何锚定在空间站根节点上，不继承 `spinRef` 的 Z 轴卷动。
-- 背景主视觉仍是本地纹理化深空层，但软边星点和 streak sprite 现在承担远景亮点，不再使用会暴露矩形边界的裸发光平面。
-- 运行时 hero 配置已移除外部来源 URL；第一页只读取 `public/` 本地资源，来源外链仅保留在本文档。`r`n- NASA 内容通常不受版权保护，但仍应遵守 NASA 品牌与媒体使用指南，不得暗示 NASA 认可本站点。
-- 如后续新增第三方模型或 HDRI，继续在本文件补充原始链接、作者、许可证和本地处理说明。
-
-
+- Hero runtime uses a cinematic Earth material stack; the visible blue proxy shell is no longer part of the shipped scene.
+- Earth surface shading was split into independent normal / roughness / emissive maps; the former `earth-detail.jpg` is no longer a runtime texture.
+- The homepage no longer exposes a user-visible `StationProxy`; station assets now switch with a prepared -> visible handoff to avoid reveal-frame spikes.
+- Local station augmentation has been reduced to a small number of shared-material support arms, while broken nodes such as `NG_HALO` variants are hidden by the normalization layer.
+- The Hero EVA uses the official NASA EMU model and remains anchored to the station root without inheriting the old `spinRef` Z-roll.
+- The second screen now uses the user-provided official Firewatch PNG stack directly at runtime, one local clean derivative for layer 2, one local Ishimura SVG overlay, and a runtime cleanup patch / black-rock handoff matte.
+- The third screen no longer depends on external cover art; runtime visuals are generated from config-driven surface palettes, procedural code rows, CSS gradients, scan-line particles, and burn effects.
+- The second screen no longer applies the old dusk-blue runtime grading; desktop full mode now treats the original PNG colors as the source of truth.
+- User confirmed they have the right to reuse and modify the provided Firewatch PNG layers for this project.
+- If additional third-party models or textures are added later, continue documenting the source URL, author, license, and local processing notes in this file.

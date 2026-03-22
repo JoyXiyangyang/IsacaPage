@@ -16,8 +16,14 @@ export type UnsupportedHomeConfig = {
   checkingLabel: string;
   checkingTitle: string;
   checkingDescription: string;
+  browserRecommendationTitle: string;
+  accessHintTitle: string;
+  deviceLabel: string;
+  deviceDescription: string;
+  deviceHint: string;
   webglLabel: string;
   webglDescription: string;
+  webglHint: string;
   reducedMotionLabel: string;
   reducedMotionDescription: string;
   browserRecommendation: string;
@@ -26,25 +32,10 @@ export type UnsupportedHomeConfig = {
 
 export type NarrativeSectionConfig = {
   id: string;
+  nextSectionId: string;
   eyebrow: string;
-  title: string;
-  description: string;
-  beats: Array<{
-    title: string;
-    description: string;
-  }>;
-  sidePanel: {
-    title: string;
-    description: string;
-  };
-};
-
-export type ProjectsSectionConfig = {
-  id: string;
-  eyebrow: string;
-  title: string;
-  description: string;
-  cardCtaLabel: string;
+  headline: string;
+  exitHint: string;
 };
 
 export const homeConfig = {
@@ -64,59 +55,38 @@ export const homeConfig = {
     eyebrow: "FULL EFFECT HERO / COMPATIBILITY GATE",
     title: "当前环境无法进入这张全特效轨道海报。",
     checkingLabel: "检测中",
-    checkingTitle: "正在确认浏览器图形兼容性",
+    checkingTitle: "正在确认桌面浏览器兼容性",
     checkingDescription:
-      "首页现在只保留全特效模式，正在检查当前浏览器是否满足图形与动效条件。",
+      "首页现在只保留桌面端全特效模式，正在检查当前环境是否满足桌面设备、WebGL 图形能力与动态效果条件。",
+    browserRecommendationTitle: "建议环境",
+    accessHintTitle: "访问提示",
+    deviceLabel: "仅支持桌面端",
+    deviceDescription:
+      "本站当前只开放桌面端 full 模式访问；移动端、平板端和触控优先环境不会挂载首页三屏内容。",
+    deviceHint:
+      "请改用 PC 桌面浏览器访问本站，并确保浏览器窗口宽度不低于 1024px。",
     webglLabel: "WebGL 不可用",
     webglDescription:
-      "当前浏览器没有可用的 WebGL 图形能力，因此无法渲染这张全特效空间站首页。",
+      "当前桌面浏览器没有可用的 WebGL 图形能力，因此无法渲染这张全特效空间站首页。",
+    webglHint:
+      "请更新到最新版 Edge 或 Chrome，并确认浏览器硬件加速与 WebGL 已开启后再刷新页面。",
     reducedMotionLabel: "已开启减少动态效果",
     reducedMotionDescription:
       "系统当前开启了“减少动态效果”，本站会阻止全特效 hero 直接播放，并暂停首页其余内容挂载。",
-    browserRecommendation: "建议使用最新版 Edge 或 Chrome 打开本站。",
+    browserRecommendation:
+      "请使用 PC 桌面浏览器访问，并保持窗口宽度不低于 1024px；建议优先使用最新版 Edge 或 Chrome。",
     reducedMotionHint:
       "如果你要查看完整首页，请先关闭系统“减少动态效果”后刷新页面。",
   },
   narrative: {
     id: "narrative-motion",
-    eyebrow: "叙事动效分屏",
-    title: "为第二屏预留高密度叙事区，让滚动、节奏和内容层次能够继续抬高。",
-    description:
-      "这一屏当前仍然偏结构化，但内容、节奏层和信息密度已经分开处理，方便后续接入更复杂的滚动叙事与镜头编排。",
-    beats: [
-      {
-        title: "先建立个人位置",
-        description:
-          "在观众刚离开首屏时，立即交代你是谁、你擅长什么、你希望别人记住什么。",
-      },
-      {
-        title: "再控制叙事节奏",
-        description:
-          "把重内容拆进节奏层，让未来的滚动驱动、视差和时间轴可以自然接管，而不是强行缝到一大块文案里。",
-      },
-      {
-        title: "最后保留替换能力",
-        description:
-          "文案结构与视觉结构分离，后续无论改品牌语气、改语言还是接 CMS，都不会把页面重新推倒。",
-      },
-    ],
-    sidePanel: {
-      title: "动效策略不直接写死在页面区块里。",
-      description:
-        "复杂的时间轴、层级关系、降级规则和设备策略，应该归到配置、hooks 与工具层，而不是把首页写成无法维护的巨型文件。",
-    },
-  },
-  projects: {
-    id: "projects-showcase",
-    eyebrow: "项目展示分屏",
-    title: "项目卡片先走结构化占位，为后续媒体、详情页和交互扩展留足空间。",
-    description:
-      "当前展示的是占位项目，但所有标题、分类、摘要、状态与跳转都已经从配置读取，不会散落在页面组件里。",
-    cardCtaLabel: "查看占位页",
+    nextSectionId: "projects-showcase",
+    eyebrow: "第二幕 / 冷色瞭望",
+    headline: "太阳压进谷地尽头，群山、树海和电线把距离一层层推远。",
+    exitHint: "继续下滑，进入综合陈列。",
   },
 } as const satisfies {
   hero: HeroSectionConfig;
   unsupported: UnsupportedHomeConfig;
   narrative: NarrativeSectionConfig;
-  projects: ProjectsSectionConfig;
 };

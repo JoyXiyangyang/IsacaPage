@@ -1,9 +1,14 @@
-type SectionShellProps = {
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
+
+type SectionShellProps = ComponentPropsWithoutRef<"section"> & {
   id: string;
   eyebrow: string;
   title: string;
   description: string;
-  children: React.ReactNode;
+  children: ReactNode;
+  className?: string;
+  contentClassName?: string;
+  headerClassName?: string;
 };
 
 export function SectionShell({
@@ -12,14 +17,32 @@ export function SectionShell({
   title,
   description,
   children,
+  className,
+  contentClassName,
+  headerClassName,
+  ...props
 }: SectionShellProps) {
   return (
     <section
       id={id}
-      className="relative isolate overflow-hidden border-t border-white/10 px-6 py-24 sm:px-10 lg:px-16 lg:py-28"
+      {...props}
+      className={[
+        "relative isolate overflow-hidden border-t border-white/10 px-6 py-24 sm:px-10 lg:px-16 lg:py-28",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-12">
-        <header className="max-w-3xl space-y-5">
+      <div
+        className={["mx-auto flex w-full max-w-7xl flex-col gap-12", contentClassName]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <header
+          className={["max-w-3xl space-y-5", headerClassName]
+            .filter(Boolean)
+            .join(" ")}
+        >
           <p className="text-sm font-semibold uppercase tracking-[0.36em] text-signal/80">
             {eyebrow}
           </p>

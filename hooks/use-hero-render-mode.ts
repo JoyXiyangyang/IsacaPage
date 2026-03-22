@@ -5,6 +5,7 @@ import { startTransition, useEffect, useState } from "react";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import {
   resolveHeroRenderMode,
+  supportsDesktopExperience,
   supportsWebGL,
   type HeroRenderMode,
   type HeroUnsupportedReason,
@@ -22,6 +23,7 @@ export function useHeroRenderMode() {
     }
 
     const nextState = resolveHeroRenderMode({
+      isDesktopDevice: supportsDesktopExperience(),
       prefersReducedMotion,
       hasWebGL: supportsWebGL(),
     });

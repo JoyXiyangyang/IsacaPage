@@ -1,3 +1,133 @@
+type ProgressWindow = readonly [number, number];
+
+type PngLayerConfig = {
+  id:
+    | "parallax0"
+    | "parallax1"
+    | "parallax2"
+    | "parallax3"
+    | "parallax4"
+    | "parallax5"
+    | "parallax6"
+    | "parallax7"
+    | "parallax8";
+  image: string;
+  speed: number;
+  priority?: boolean;
+};
+
+type NarrativeIdentityConfig = {
+  src: string;
+  leftPercent: number;
+  topVh: number;
+  widthRem: number;
+  maxWidthVw: number;
+  cleanupPatch: {
+    widthRem: number;
+    heightRem: number;
+    background: string;
+    blurPx: number;
+    opacity: number;
+  };
+};
+
+type NarrativeCopyAnchorConfig = {
+  rightVw: number;
+  bottomVh: number;
+  widthRem: number;
+};
+
+type NarrativeBottomContinuationStripConfig = {
+  image: string;
+  tileHeightPx: number;
+  bleedPx: number;
+};
+
+type NarrativeHandoffConfig = {
+  blackSurfaceColor: string;
+  bottomBlackoutHeightVh: number;
+  layerFade: number;
+};
+
+type NarrativeMotionConfig = {
+  sectionHeightVh: number;
+  entryRange: ProgressWindow;
+  travelRange: ProgressWindow;
+  settleRange: ProgressWindow;
+  handoffRange: ProgressWindow;
+  artboardHeightPx: number;
+  entryOffsetPx: number;
+  travelDistancePx: number;
+  bottomCoveragePx: number;
+  bottomFillHeightPx: number;
+  bottomRockOpacity: number;
+  bottomFillOpacity: number;
+  bottomContinuationStrip: NarrativeBottomContinuationStripConfig;
+  sceneAspectRatio: number;
+  baseBackgroundColor: string;
+  topVeilColor: string;
+  pngLayers: readonly PngLayerConfig[];
+  identity: NarrativeIdentityConfig;
+  copyAnchor: NarrativeCopyAnchorConfig;
+  logoRevealRange: ProgressWindow;
+  copyRevealRange: ProgressWindow;
+  handoff: NarrativeHandoffConfig;
+};
+
+type ShowcaseTrackDirection = -1 | 1;
+
+type ShowcaseTrackMotionConfig = {
+  id: string;
+  defaultDirection: ShowcaseTrackDirection;
+  laneOffsetY: number;
+  scannerOffsetPercent: number;
+  asciiRevealSide: "left" | "right";
+  seamSide: "left" | "right";
+};
+
+type ShowcaseCopyDesktopAnchorConfig = {
+  leftPercent: number;
+  centerOffsetY: number;
+  maxWidthRem: number;
+};
+
+type ShowcaseCopyMobileAnchorConfig = {
+  topRem: number;
+  leftRem: number;
+  maxWidthRem: number;
+};
+
+type ShowcaseMotionConfig = {
+  stageRevealRange: ProgressWindow;
+  streamBaseSpeed: number;
+  streamMinCruiseSpeed: number;
+  streamMaxReleaseSpeed: number;
+  dragFriction: number;
+  cardWidth: number;
+  cardHeight: number;
+  cardGap: number;
+  scannerWidth: number;
+  scannerHeight: number;
+  railBaseIntensity: number;
+  railScanIntensity: number;
+  railBaseParticles: number;
+  railScanParticles: number;
+  railBaseFadeZonePx: number;
+  railScanFadeZonePx: number;
+  railTransitionSpeed: number;
+  trackDrifterCount: number;
+  trackDrifterBandHeightPx: number;
+  transitionParticleCount: number;
+  transitionBurstStrength: number;
+  backgroundParticlesEnabled: boolean;
+  tracks: readonly ShowcaseTrackMotionConfig[];
+  copyDesktopAnchor: ShowcaseCopyDesktopAnchorConfig;
+  copyMobileAnchor: ShowcaseCopyMobileAnchorConfig;
+  backgroundGlowOpacity: number;
+  backgroundGlowScale: number;
+  backgroundGlowCycleS: number;
+};
+
 export type MotionConfig = {
   performance: {
     defaultProfile: string;
@@ -12,13 +142,8 @@ export type MotionConfig = {
     shuttleRevealDelayMs: number;
     effectsRevealDelayMs: number;
   };
-  narrative: {
-    layers: Array<{
-      name: string;
-      description: string;
-      mode: string;
-    }>;
-  };
+  narrative: NarrativeMotionConfig;
+  showcase: ShowcaseMotionConfig;
 };
 
 export const motionConfig = {
@@ -36,23 +161,129 @@ export const motionConfig = {
     effectsRevealDelayMs: 1180,
   },
   narrative: {
-    layers: [
+    sectionHeightVh: 300,
+    entryRange: [0, 0.16],
+    travelRange: [0.14, 0.54],
+    settleRange: [0.54, 0.68],
+    handoffRange: [0.68, 0.86],
+    artboardHeightPx: 1038,
+    entryOffsetPx: 44,
+    travelDistancePx: 520,
+    bottomCoveragePx: 144,
+    bottomFillHeightPx: 88,
+    bottomRockOpacity: 0,
+    bottomFillOpacity: 0.34,
+    bottomContinuationStrip: {
+      image: "/png/parallax8-bottom-strip.png",
+      tileHeightPx: 24,
+      bleedPx: 20,
+    },
+    sceneAspectRatio: 3500 / 1038,
+    baseBackgroundColor: "#ffaf1b",
+    topVeilColor: "#07111d",
+    pngLayers: [
+      { id: "parallax0", image: "/png/parallax0.png", speed: 2, priority: true },
+      { id: "parallax1", image: "/png/parallax1.png", speed: 5, priority: true },
+      { id: "parallax2", image: "/png/parallax2-clean.png", speed: 11 },
+      { id: "parallax3", image: "/png/parallax3.png", speed: 16 },
+      { id: "parallax4", image: "/png/parallax4.png", speed: 26 },
+      { id: "parallax5", image: "/png/parallax5.png", speed: 36 },
+      { id: "parallax6", image: "/png/parallax6.png", speed: 49 },
+      { id: "parallax7", image: "/png/parallax7.png", speed: 69 },
+      { id: "parallax8", image: "/png/parallax8.png", speed: 100 },
+    ],
+    identity: {
+      src: "/graphics/ishimura-identity.svg",
+      leftPercent: 52.2,
+      topVh: 9.4,
+      widthRem: 30,
+      maxWidthVw: 30,
+      cleanupPatch: {
+        widthRem: 32,
+        heightRem: 7.4,
+        background:
+          "linear-gradient(180deg, rgba(223,112,29,0.98) 0%, rgba(215,108,27,0.98) 100%)",
+        blurPx: 14,
+        opacity: 0.98,
+      },
+    },
+    copyAnchor: {
+      rightVw: 3.2,
+      bottomVh: 7.6,
+      widthRem: 15,
+    },
+    logoRevealRange: [0, 0.05],
+    copyRevealRange: [0, 0.05],
+    handoff: {
+      blackSurfaceColor: "#050203",
+      bottomBlackoutHeightVh: 42,
+      layerFade: 0.18,
+    },
+  },
+  showcase: {
+    stageRevealRange: [0.04, 0.34],
+    streamBaseSpeed: 64,
+    streamMinCruiseSpeed: 28,
+    streamMaxReleaseSpeed: 880,
+    dragFriction: 0.956,
+    cardWidth: 440,
+    cardHeight: 276,
+    cardGap: 60,
+    scannerWidth: 3,
+    scannerHeight: 300,
+    railBaseIntensity: 1.02,
+    railScanIntensity: 1.42,
+    railBaseParticles: 1100,
+    railScanParticles: 1800,
+    railBaseFadeZonePx: 44,
+    railScanFadeZonePx: 24,
+    railTransitionSpeed: 0.05,
+    trackDrifterCount: 220,
+    trackDrifterBandHeightPx: 116,
+    transitionParticleCount: 180,
+    transitionBurstStrength: 1,
+    backgroundParticlesEnabled: false,
+    tracks: [
       {
-        name: "背景氛围层",
-        description: "负责大行星、星场和体积光，让首页在不堆叠过量特效的前提下保持空间深度。",
-        mode: "装饰层",
+        id: "top",
+        defaultDirection: 1,
+        laneOffsetY: -224,
+        scannerOffsetPercent: 61,
+        asciiRevealSide: "right",
+        seamSide: "right",
       },
       {
-        name: "内容揭示层",
-        description: "负责标题、段落与海报式版面，让视觉焦点和信息焦点维持同一节奏。",
-        mode: "语义层",
-      },
-      {
-        name: "兼容性阻断层",
-        description: "负责在 reduced motion 和无 WebGL 环境下阻断全特效首页，并给出明确的浏览器与系统设置提示。",
-        mode: "适配层",
+        id: "bottom",
+        defaultDirection: -1,
+        laneOffsetY: 224,
+        scannerOffsetPercent: 39,
+        asciiRevealSide: "left",
+        seamSide: "left",
       },
     ],
+    copyDesktopAnchor: {
+      leftPercent: 5.2,
+      centerOffsetY: 0,
+      maxWidthRem: 23,
+    },
+    copyMobileAnchor: {
+      topRem: 1.2,
+      leftRem: 1.2,
+      maxWidthRem: 20,
+    },
+    backgroundGlowOpacity: 0.94,
+    backgroundGlowScale: 1.14,
+    backgroundGlowCycleS: 78,
   },
 } as const satisfies MotionConfig;
+
+
+
+
+
+
+
+
+
+
 

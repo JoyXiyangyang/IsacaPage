@@ -3,6 +3,7 @@ node_modules
 coverage
 dist
 out
+tmp
 *.log
 *.tsbuildinfo
 .DS_Store

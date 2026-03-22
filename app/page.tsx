@@ -1,5 +1,5 @@
 import { HomePageGate } from "@/components/sections/home-page-gate";
-import { heroSceneConfig, homeConfig, motionConfig, projectsConfig } from "@/src/config";
+import { heroSceneConfig, homeConfig, motionConfig, showcaseConfig } from "@/src/config";
 
 export default function Home() {
   return (
@@ -7,8 +7,7 @@ export default function Home() {
       hero={homeConfig.hero}
       unsupported={homeConfig.unsupported}
       narrative={homeConfig.narrative}
-      projectsSection={homeConfig.projects}
-      projects={projectsConfig}
+      showcase={showcaseConfig}
       motion={motionConfig}
       scene={heroSceneConfig}
     />

@@ -10,8 +10,7 @@ import type {
   HeroSectionConfig,
   MotionConfig,
   NarrativeSectionConfig,
-  ProjectCardConfig,
-  ProjectsSectionConfig,
+  ShowcaseConfig,
   UnsupportedHomeConfig,
 } from "@/src/config";
 
@@ -19,8 +18,7 @@ type HomePageGateProps = {
   hero: HeroSectionConfig;
   unsupported: UnsupportedHomeConfig;
   narrative: NarrativeSectionConfig;
-  projectsSection: ProjectsSectionConfig;
-  projects: ProjectCardConfig[];
+  showcase: ShowcaseConfig;
   motion: MotionConfig;
   scene: HeroSceneConfig;
 };
@@ -29,8 +27,7 @@ export function HomePageGate({
   hero,
   unsupported,
   narrative,
-  projectsSection,
-  projects,
+  showcase,
   motion,
   scene,
 }: HomePageGateProps) {
@@ -60,10 +57,7 @@ export function HomePageGate({
     <main className="bg-ink text-mist">
       <Hero3DSection hero={hero} motion={motion} scene={scene} />
       <NarrativeMotionSection section={narrative} motion={motion} />
-      <ProjectsShowcaseSection
-        section={projectsSection}
-        projects={projects}
-      />
+      <ProjectsShowcaseSection showcase={showcase} motion={motion} />
     </main>
   );
 }

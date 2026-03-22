@@ -273,81 +273,86 @@ function tuneMaterial(
   }
 
   if (materialMode === "astronaut") {
-    const isVisorLike = /visor|glass|helmet|initialshadinggroup/i.test(materialName);
-
-    if (!isVisorLike) {
-      if ("transparent" in material) {
-        material.transparent = false;
-      }
-      if ("opacity" in material && typeof material.opacity === "number") {
-        material.opacity = 1;
-      }
-      if ("alphaTest" in material && typeof material.alphaTest === "number") {
-        material.alphaTest = 0;
-      }
-      if ("depthWrite" in material) {
-        material.depthWrite = true;
-      }
-      if ("side" in material) {
-        material.side = FrontSide;
-      }
-      if ("transmission" in material && typeof material.transmission === "number") {
-        material.transmission = 0;
-      }
-      if ("thickness" in material && typeof material.thickness === "number") {
-        material.thickness = 0;
-      }
-      if ("ior" in material && typeof material.ior === "number") {
-        material.ior = 1;
-      }
-      if ("attenuationDistance" in material && typeof material.attenuationDistance === "number") {
-        material.attenuationDistance = 1e6;
-      }
-      if ("color" in material && material.color instanceof Color) {
-        const luminance =
-          material.color.r * 0.2126 +
-          material.color.g * 0.7152 +
-          material.color.b * 0.0722;
-
-        if (luminance > 0.72) {
-          material.color.lerp(new Color("#eef2f7"), 0.14);
-        } else if (luminance > 0.5) {
-          material.color.multiplyScalar(1.02);
-        }
-      }
-      if ("metalness" in material && typeof material.metalness === "number") {
-        material.metalness = Math.min(0.05, Math.max(material.metalness, 0.01));
-      }
-      if ("roughness" in material && typeof material.roughness === "number") {
-        material.roughness = Math.min(0.64, Math.max(material.roughness, 0.32));
-      }
-      if ("envMapIntensity" in material && typeof material.envMapIntensity === "number") {
-        material.envMapIntensity = Math.min(0.76, Math.max(material.envMapIntensity, 0.22));
-      }
-      if ("emissiveIntensity" in material && typeof material.emissiveIntensity === "number") {
-        material.emissiveIntensity = Math.max(material.emissiveIntensity, 0.02);
-      }
-    } else {
-      if ("transparent" in material) {
-        material.transparent = true;
-      }
-      if ("opacity" in material && typeof material.opacity === "number") {
-        material.opacity = Math.min(material.opacity, 0.7);
-      }
-      if ("transmission" in material && typeof material.transmission === "number") {
-        material.transmission = Math.max(material.transmission, 0.72);
-      }
-      if ("envMapIntensity" in material && typeof material.envMapIntensity === "number") {
-        material.envMapIntensity = Math.min(1.35, Math.max(material.envMapIntensity, 1.0));
-      }
-      if ("roughness" in material && typeof material.roughness === "number") {
-        material.roughness = Math.min(0.18, Math.max(material.roughness, 0.02));
-      }
-    }
+    tuneAstronautMaterial(material, materialName);
   }
 
   material.needsUpdate = true;
 }
+
+function tuneAstronautMaterial(material: Material, materialName: string) {
+  const isVisorLike = /visor|glass|helmet|initialshadinggroup/i.test(materialName);
+
+  if (!isVisorLike) {
+    if ("transparent" in material) {
+      material.transparent = false;
+    }
+    if ("opacity" in material && typeof material.opacity === "number") {
+      material.opacity = 1;
+    }
+    if ("alphaTest" in material && typeof material.alphaTest === "number") {
+      material.alphaTest = 0;
+    }
+    if ("depthWrite" in material) {
+      material.depthWrite = true;
+    }
+    if ("side" in material) {
+      material.side = FrontSide;
+    }
+    if ("transmission" in material && typeof material.transmission === "number") {
+      material.transmission = 0;
+    }
+    if ("thickness" in material && typeof material.thickness === "number") {
+      material.thickness = 0;
+    }
+    if ("ior" in material && typeof material.ior === "number") {
+      material.ior = 1;
+    }
+    if ("attenuationDistance" in material && typeof material.attenuationDistance === "number") {
+      material.attenuationDistance = 1e6;
+    }
+    if ("color" in material && material.color instanceof Color) {
+      const luminance =
+        material.color.r * 0.2126 +
+        material.color.g * 0.7152 +
+        material.color.b * 0.0722;
+
+      if (luminance > 0.72) {
+        material.color.lerp(new Color("#eef2f7"), 0.14);
+      } else if (luminance > 0.5) {
+        material.color.multiplyScalar(1.02);
+      }
+    }
+    if ("metalness" in material && typeof material.metalness === "number") {
+      material.metalness = Math.min(0.05, Math.max(material.metalness, 0.01));
+    }
+    if ("roughness" in material && typeof material.roughness === "number") {
+      material.roughness = Math.min(0.64, Math.max(material.roughness, 0.32));
+    }
+    if ("envMapIntensity" in material && typeof material.envMapIntensity === "number") {
+      material.envMapIntensity = Math.min(0.76, Math.max(material.envMapIntensity, 0.22));
+    }
+    if ("emissiveIntensity" in material && typeof material.emissiveIntensity === "number") {
+      material.emissiveIntensity = Math.max(material.emissiveIntensity, 0.02);
+    }
+  } else {
+    if ("transparent" in material) {
+      material.transparent = true;
+    }
+    if ("opacity" in material && typeof material.opacity === "number") {
+      material.opacity = Math.min(material.opacity, 0.7);
+    }
+    if ("transmission" in material && typeof material.transmission === "number") {
+      material.transmission = Math.max(material.transmission, 0.72);
+    }
+    if ("envMapIntensity" in material && typeof material.envMapIntensity === "number") {
+      material.envMapIntensity = Math.min(1.35, Math.max(material.envMapIntensity, 1.0));
+    }
+    if ("roughness" in material && typeof material.roughness === "number") {
+      material.roughness = Math.min(0.18, Math.max(material.roughness, 0.02));
+    }
+  }
+}
+
 
 function hideMaterial(material: Material) {
   if ("transparent" in material) {
@@ -456,3 +461,4 @@ function getTexture(
   const candidate = (material as unknown as Record<string, unknown>)[key];
   return candidate instanceof Texture ? candidate : null;
 }
+
