@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 import { HeroPosterOverlay } from "@/components/sections/hero-poster-overlay";
 import { HeroCanvas } from "@/components/three/hero-canvas";
 import { HeroFallbackStage } from "@/components/three/hero-fallback-stage";
@@ -13,23 +15,38 @@ import type {
 } from "@/src/config";
 
 type Hero3DSectionProps = {
+  curtainActive?: boolean;
   hero: HeroSectionConfig;
   motion: MotionConfig;
   scene: HeroSceneConfig;
+  onHeroReadyChange?: (ready: boolean) => void;
 };
 
 export function Hero3DSection({
+  curtainActive = true,
   hero,
   motion,
   scene,
+  onHeroReadyChange,
 }: Hero3DSectionProps) {
   const { sectionRef, isVisible, mainReady } = useProgressiveHeroLoad();
   const lifecycle = useHeroLifecycle(sectionRef, motion.hero, { disabled: !mainReady });
-  const assetReadiness = useHeroAssetReadiness({
-    active: isVisible,
-    motion,
-    scene,
-  });
+  const { callbacks: assetReadinessCallbacks, readiness: assetReadiness } =
+    useHeroAssetReadiness({
+      active: isVisible,
+      motion,
+      scene,
+    });
+  const heroReady =
+    mainReady &&
+    assetReadiness.astronautPrepared &&
+    assetReadiness.backgroundReady &&
+    assetReadiness.planetReady &&
+    assetReadiness.stationPrepared;
+
+  useEffect(() => {
+    onHeroReadyChange?.(heroReady);
+  }, [heroReady, onHeroReadyChange]);
 
   return (
     <section
@@ -40,6 +57,8 @@ export function Hero3DSection({
         <div className="hero-canvas-reveal absolute inset-0">
           <HeroCanvas
             assetReadiness={assetReadiness}
+            assetReadinessCallbacks={assetReadinessCallbacks}
+            curtainActive={curtainActive}
             lifecycle={lifecycle}
             motion={motion}
             scene={scene}

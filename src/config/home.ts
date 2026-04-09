@@ -1,3 +1,11 @@
+export type AstronautShowcaseSectionConfig = {
+  id: string;
+  nextSectionId: string;
+  eyebrow: string;
+  title: string;
+  description: string;
+};
+
 export type HeroSectionConfig = {
   eyebrow: string;
   headline: string;
@@ -8,6 +16,12 @@ export type HeroSectionConfig = {
     label: string;
     name: string;
   };
+};
+
+export type HomeCurtainLoaderConfig = {
+  ariaLabel: string;
+  countdownLabel: string;
+  waitingLabel: string;
 };
 
 export type UnsupportedHomeConfig = {
@@ -44,12 +58,25 @@ export const homeConfig = {
     headline: "敲全栈写智能，在无尽需求中和解生活的荒诞。",
     description:
       "全栈开发兼智能体保姆。教程序思考，自己却常被生活按地摩擦。终于懂了：代码崩溃能回滚，人生抛出异常却只能硬扛。与其在死循环中找最优解，不如去晒太阳，接受不完美才是最好的补丁。",
-    posterCaption: "江大喜羊羊 / 石村战神艾萨克 / 浣熊战神里昂 / 互联网打工社畜 / Agent 赛博包工头 / 半自动代码羽化真君",
-    scrollHint: "进入视差动画",
+    posterCaption:
+      "江大喜羊羊 / 石村战神艾萨克 / 浣熊战神里昂 / 互联网打工社畜 / Agent 赛博包工头 / 半自动代码羽化真君",
+    scrollHint: "进入宇航员展示页",
     nav: {
       label: "个人宣传主页",
       name: "Joy Yang Yang",
     },
+  },
+  astronautShowcase: {
+    id: "astronaut-showcase",
+    nextSectionId: "narrative-motion",
+    eyebrow: "JCASTILLO / HORROR GAME ASTRONAUT",
+    title: "把呼吸压进头盔，在黑场里停留一秒。",
+    description: "白甲、血迹、灯条与冷暖双边缘光，在下一段故事开始前先把人物立住。",
+  },
+  curtainLoader: {
+    ariaLabel: "首页幕布加载中",
+    countdownLabel: "进入倒计时",
+    waitingLabel: "等待首屏资源就绪",
   },
   unsupported: {
     eyebrow: "FULL EFFECT / COMPATIBILITY GATE",
@@ -87,6 +114,8 @@ export const homeConfig = {
   },
 } as const satisfies {
   hero: HeroSectionConfig;
+  astronautShowcase: AstronautShowcaseSectionConfig;
+  curtainLoader: HomeCurtainLoaderConfig;
   unsupported: UnsupportedHomeConfig;
   narrative: NarrativeSectionConfig;
 };

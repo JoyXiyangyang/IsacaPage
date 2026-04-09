@@ -1,4 +1,5 @@
 type ProgressWindow = readonly [number, number];
+type AxisVector3 = readonly [number, number, number];
 
 type PngLayerConfig = {
   id:
@@ -74,6 +75,40 @@ type NarrativeMotionConfig = {
   handoff: NarrativeHandoffConfig;
 };
 
+type CurtainLoaderPanelMotionProfile = {
+  delayMs: number;
+  durationMs: number;
+  liftPercent: number;
+};
+
+type CurtainLoaderMotionConfig = {
+  minimumCountdownMs: number;
+  countdownDecimals: number;
+  exitEasing: string;
+  panelProfiles: readonly CurtainLoaderPanelMotionProfile[];
+};
+
+type AstronautShowcaseMotionConfig = {
+  sectionHeightVh: number;
+  observerMarginPx: number;
+  revealRange: ProgressWindow;
+  holdRange: ProgressWindow;
+  exitRange: ProgressWindow;
+  textRevealRange: ProgressWindow;
+  dpr: readonly [number, number];
+  cameraDrift: {
+    amplitudeX: number;
+    amplitudeY: number;
+    lookAtLift: number;
+    speed: number;
+  };
+  modelFloat: {
+    positionAmplitude: AxisVector3;
+    positionSpeed: AxisVector3;
+    rotationAmplitude: AxisVector3;
+  };
+};
+
 type ShowcaseTrackDirection = -1 | 1;
 
 type ShowcaseTrackMotionConfig = {
@@ -145,6 +180,8 @@ export type MotionConfig = {
     wakeEnterMarginPx: number;
     wakeDebounceMs: number;
   };
+  curtainLoader: CurtainLoaderMotionConfig;
+  astronautShowcase: AstronautShowcaseMotionConfig;
   narrative: NarrativeMotionConfig;
   showcase: ShowcaseMotionConfig;
 };
@@ -165,6 +202,38 @@ export const motionConfig = {
     sleepEnterMarginPx: 96,
     wakeEnterMarginPx: 140,
     wakeDebounceMs: 180,
+  },
+  curtainLoader: {
+    minimumCountdownMs: 3000,
+    countdownDecimals: 1,
+    exitEasing: "cubic-bezier(0.74, 0, 0.16, 1)",
+    panelProfiles: [
+      { delayMs: 0, durationMs: 920, liftPercent: 106 },
+      { delayMs: 86, durationMs: 1180, liftPercent: 128 },
+      { delayMs: 134, durationMs: 980, liftPercent: 114 },
+      { delayMs: 192, durationMs: 1320, liftPercent: 142 },
+      { delayMs: 248, durationMs: 1060, liftPercent: 120 },
+    ],
+  },
+  astronautShowcase: {
+    sectionHeightVh: 180,
+    observerMarginPx: 340,
+    revealRange: [0.06, 0.24],
+    holdRange: [0.24, 0.68],
+    exitRange: [0.7, 0.94],
+    textRevealRange: [0.1, 0.26],
+    dpr: [0.84, 1.14],
+    cameraDrift: {
+      amplitudeX: 0.01,
+      amplitudeY: 0.008,
+      lookAtLift: 0,
+      speed: 0.22,
+    },
+    modelFloat: {
+      positionAmplitude: [0.012, 0.018, 0.008],
+      positionSpeed: [0.42, 0.34, 0.28],
+      rotationAmplitude: [0.008, 0.006, 0.006],
+    },
   },
   narrative: {
     sectionHeightVh: 300,

@@ -1,0 +1,1368 @@
+"use client";
+
+import { useAnimations, useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { use, useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import {
+  AnimationClip,
+  AnimationMixer,
+  Box3,
+  Color,
+  Group,
+  LoopRepeat,
+  MathUtils,
+  Mesh,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  NoColorSpace,
+  PointLight,
+  SRGBColorSpace,
+  SkinnedMesh,
+  Vector2,
+  Vector3,
+  type Material,
+  type Object3D,
+  type Texture,
+} from "three";
+import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
+
+import { smoothstep } from "@/lib/scroll-motion";
+import { type AstronautShowcaseSceneConfig, type MotionConfig } from "@/src/config";
+
+const PORTRAIT_SAMPLE_COUNT = 24;
+const PORTRAIT_HEIGHT_SAFETY = 1.04;
+const PORTRAIT_TARGET_HEAD_LERP = 0.72;
+const PORTRAIT_WAIST_LERP = 0.34;
+const PORTRAIT_WIDTH_SAFETY = 1.24;
+const PORTRAIT_FRAME_NODE_NAMES = {
+  head: "mixamorig:Head_06",
+  hips: "mixamorig:Hips_01",
+  leftShoulder: "mixamorig:LeftShoulder_08",
+  rightShoulder: "mixamorig:RightShoulder_031",
+} as const;
+const DEFAULT_VIEWPORT_ASPECT = 16 / 9;
+
+type AstronautShowcaseRigProps = {
+  motion: MotionConfig["astronautShowcase"];
+  portraitTargetRef: MutableRefObject<Vector3>;
+  preparedAsset: PreparedAstronautAsset;
+  progress: number;
+  scene: AstronautShowcaseSceneConfig;
+};
+
+type TextureBearingMaterial = Material & {
+  alphaMap?: Texture | null;
+  aoMap?: Texture | null;
+  emissiveMap?: Texture | null;
+  map?: Texture | null;
+  metalnessMap?: Texture | null;
+  normalMap?: Texture | null;
+  roughnessMap?: Texture | null;
+};
+
+type LookdevCapableMaterial = TextureBearingMaterial & {
+  clearcoat?: number;
+  clearcoatRoughness?: number;
+  color?: Color;
+  emissive?: Color;
+  emissiveIntensity?: number;
+  envMapIntensity?: number;
+  isMeshPhysicalMaterial?: boolean;
+  isMeshStandardMaterial?: boolean;
+  metalness?: number;
+  normalScale?: Vector2;
+  roughness?: number;
+};
+
+type FocusNodeBinding = {
+  name: string;
+  node: Object3D;
+  weight: number;
+};
+
+type PortraitFrameBindings = {
+  head: Object3D | null;
+  hips: Object3D | null;
+  leftShoulder: Object3D | null;
+  rightShoulder: Object3D | null;
+};
+
+type MaterialMeshDiagnostic = {
+  hasBaseColorMap: boolean;
+  hasNormalMap: boolean;
+  materialNames: string[];
+  meshName: string;
+};
+
+type MaterialSlotBindingDiagnostic = {
+  bindingMaterialName: string;
+  hasBaseColorMap: boolean;
+  hasNormalMap: boolean;
+  meshName: string;
+  slotIndex: number;
+  texturedMaterialName: string | null;
+};
+
+type MaterialBindingSummary = {
+  bindingDiagnostics: MaterialSlotBindingDiagnostic[];
+  meshDiagnostics: MaterialMeshDiagnostic[];
+  missingMeshes: string[];
+  readyMeshes: number;
+  totalMeshes: number;
+};
+
+type MaterialLookdevProfileName = "darkSuit" | "visor" | "whiteArmor";
+
+type MaterialLookdevSummaryEntry = {
+  appliedMaterialNames: string[];
+  clearcoat: number;
+  clearcoatRoughness: number;
+  colorMultiply: string;
+  convertToPhysical: boolean;
+  emissiveIntensity: number;
+  envMapIntensity: number;
+  metalness: number;
+  normalScale: number;
+  profileName: MaterialLookdevProfileName;
+  roughness: number;
+};
+
+type PortraitBindingSummary = {
+  missingFocusNodes: string[];
+  missingFrameNodes: string[];
+  resolvedFocusNodes: string[];
+  resolvedFrameNodes: string[];
+  skeletonBoneCount: number;
+};
+
+export type PreparedAstronautPortraitState = {
+  autoFitDistance: number;
+  portraitBaseTarget: Vector3;
+  portraitHeight: number;
+  resolvedCameraDistance: number;
+  portraitWidth: number;
+  resolvedStartTime: number;
+  shoulderMid: Vector3;
+  waistAnchor: Vector3;
+};
+
+type PracticalLightBinding = {
+  node: Object3D | null;
+  offset: Vector3;
+};
+
+type PreparedPortraitBindings = {
+  focusBindings: FocusNodeBinding[];
+  frameBindings: PortraitFrameBindings;
+  summary: PortraitBindingSummary;
+};
+
+type ResolvedPortraitFrame = {
+  head: Vector3;
+  hips: Vector3;
+  leftShoulder: Vector3;
+  rightShoulder: Vector3;
+  shoulderMid: Vector3;
+  waistAnchor: Vector3;
+};
+
+type LoadedAstronautGLTF = {
+  animations: AnimationClip[];
+  parser: {
+    getDependencies(type: "material"): Promise<Material[]>;
+  };
+  scene: Group;
+};
+
+type MaterialLookdevTarget = {
+  profile: AstronautShowcaseSceneConfig["model"]["materials"]["lookdevProfiles"][MaterialLookdevProfileName];
+  profileName: MaterialLookdevProfileName;
+};
+
+export type PreparedAstronautAsset = {
+  portraitFrameBindings: PortraitFrameBindings;
+  materialBindingSummary: MaterialBindingSummary;
+  materialLookdevSummary: MaterialLookdevSummaryEntry[];
+  portraitBindingSummary: PortraitBindingSummary;
+  portraitFocusBindings: readonly FocusNodeBinding[];
+  portraitState: PreparedAstronautPortraitState;
+  practicalLightBindings: readonly PracticalLightBinding[];
+  preparedScene: Group;
+  sanitizedAnimations: AnimationClip[];
+};
+
+export function usePreparedAstronautAsset(scene: AstronautShowcaseSceneConfig) {
+  const bindingGltf = useGLTF(scene.model.bindingUrl) as LoadedAstronautGLTF;
+  const texturedGltf = useGLTF(scene.model.texturedUrl) as LoadedAstronautGLTF;
+  const texturedMaterialsPromise = useMemo(() => {
+    return texturedGltf.parser.getDependencies("material");
+  }, [texturedGltf.parser]);
+  const texturedMaterials = use(texturedMaterialsPromise);
+
+  return useMemo(() => {
+    return prepareAstronautAsset(
+      bindingGltf.scene,
+      texturedMaterials,
+      bindingGltf.animations,
+      scene,
+    );
+  }, [bindingGltf.animations, bindingGltf.scene, scene, texturedMaterials]);
+}
+
+export function AstronautShowcaseRig({
+  motion,
+  portraitTargetRef,
+  preparedAsset,
+  progress,
+  scene,
+}: AstronautShowcaseRigProps) {
+  const presentationRef = useRef<Group>(null);
+  const animationRootRef = useRef<Group>(null);
+  const practicalLightRefs = useRef<(PointLight | null)[]>([]);
+  const { actions, names } = useAnimations(
+    preparedAsset.sanitizedAnimations,
+    animationRootRef,
+  );
+  const worldSample = useMemo(() => new Vector3(), []);
+  const localLightPosition = useMemo(() => new Vector3(), []);
+  const runtimePortraitFrame = useMemo(() => createResolvedPortraitFrame(), []);
+  const runtimePortraitTarget = useMemo(() => new Vector3(), []);
+  const runtimeTargetSummaryLoggedRef = useRef(false);
+  const runtimeBustLockWarnedRef = useRef(false);
+  const portraitTargetBias = useMemo(() => {
+    return new Vector3(...scene.stage.portraitTargetBias);
+  }, [scene.stage.portraitTargetBias]);
+
+  useEffect(() => {
+    runtimeTargetSummaryLoggedRef.current = false;
+    runtimeBustLockWarnedRef.current = false;
+  }, [preparedAsset]);
+
+  useEffect(() => {
+    const clipName =
+      actions[scene.model.animation.clipName] !== undefined
+        ? scene.model.animation.clipName
+        : names[0];
+    const action = clipName ? actions[clipName] : undefined;
+
+    if (!action) {
+      return;
+    }
+
+    const duration = action.getClip().duration || 0;
+
+    action.reset();
+    action.fadeIn(scene.model.animation.fadeInSeconds);
+    action.setLoop(LoopRepeat, Infinity);
+    action.clampWhenFinished = false;
+    action.enabled = true;
+    action.timeScale = scene.model.animation.timeScale;
+    action.time = duration
+      ? preparedAsset.portraitState.resolvedStartTime % duration
+      : preparedAsset.portraitState.resolvedStartTime;
+    action.play();
+
+    return () => {
+      action.fadeOut(0.2);
+    };
+  }, [
+    actions,
+    names,
+    preparedAsset.portraitState.resolvedStartTime,
+    scene.model.animation.clipName,
+    scene.model.animation.fadeInSeconds,
+    scene.model.animation.timeScale,
+  ]);
+
+  useFrame((state, delta) => {
+    if (!presentationRef.current || !animationRootRef.current) {
+      return;
+    }
+
+    const revealProgress = smoothstep(
+      motion.revealRange[0],
+      motion.revealRange[1],
+      progress,
+    );
+    const exitProgress = smoothstep(
+      motion.exitRange[0],
+      motion.exitRange[1],
+      progress,
+    );
+    const elapsed = state.clock.elapsedTime;
+    const floatX =
+      Math.sin(elapsed * motion.modelFloat.positionSpeed[0]) *
+      motion.modelFloat.positionAmplitude[0];
+    const floatY =
+      Math.sin(elapsed * motion.modelFloat.positionSpeed[1] + 0.8) *
+      motion.modelFloat.positionAmplitude[1];
+    const floatZ =
+      Math.cos(elapsed * motion.modelFloat.positionSpeed[2] + 0.4) *
+      motion.modelFloat.positionAmplitude[2];
+    const rotationX =
+      Math.sin(elapsed * 0.72) * motion.modelFloat.rotationAmplitude[0];
+    const rotationY =
+      Math.cos(elapsed * 0.58 + 0.4) * motion.modelFloat.rotationAmplitude[1];
+    const rotationZ =
+      Math.sin(elapsed * 0.66 + 1.1) * motion.modelFloat.rotationAmplitude[2];
+
+    const targetX = scene.stage.modelPosition[0] + floatX;
+    const targetY = scene.stage.modelPosition[1] + floatY;
+    const targetZ = scene.stage.modelPosition[2] + floatZ;
+    const targetScale = MathUtils.lerp(
+      scene.stage.revealScale,
+      1,
+      revealProgress,
+    ) * MathUtils.lerp(1, 0.992, exitProgress);
+
+    presentationRef.current.position.x = MathUtils.damp(
+      presentationRef.current.position.x,
+      targetX,
+      4.6,
+      delta,
+    );
+    presentationRef.current.position.y = MathUtils.damp(
+      presentationRef.current.position.y,
+      targetY,
+      4.6,
+      delta,
+    );
+    presentationRef.current.position.z = MathUtils.damp(
+      presentationRef.current.position.z,
+      targetZ,
+      4.6,
+      delta,
+    );
+    presentationRef.current.rotation.x = MathUtils.damp(
+      presentationRef.current.rotation.x,
+      scene.stage.modelRotation[0] + rotationX,
+      4.2,
+      delta,
+    );
+    presentationRef.current.rotation.y = MathUtils.damp(
+      presentationRef.current.rotation.y,
+      scene.stage.modelRotation[1] + rotationY,
+      4.2,
+      delta,
+    );
+    presentationRef.current.rotation.z = MathUtils.damp(
+      presentationRef.current.rotation.z,
+      scene.stage.modelRotation[2] + rotationZ,
+      4.2,
+      delta,
+    );
+
+    const currentScale = presentationRef.current.scale.x;
+    const nextScale = MathUtils.damp(currentScale, targetScale, 4.8, delta);
+    presentationRef.current.scale.setScalar(nextScale);
+    presentationRef.current.updateMatrixWorld(true);
+    animationRootRef.current.updateMatrixWorld(true);
+
+    const hasRuntimePortraitTarget = updatePortraitTarget(
+      preparedAsset.portraitFrameBindings,
+      preparedAsset.portraitState.portraitBaseTarget,
+      portraitTargetBias,
+      portraitTargetRef,
+      runtimePortraitFrame,
+      runtimePortraitTarget,
+      delta,
+    );
+    if (process.env.NODE_ENV !== "production" && hasRuntimePortraitTarget) {
+      const runtimeTargetDeltaY =
+        runtimePortraitTarget.y - preparedAsset.portraitState.portraitBaseTarget.y;
+
+      if (!runtimeTargetSummaryLoggedRef.current) {
+        runtimeTargetSummaryLoggedRef.current = true;
+        console.info("Astronaut runtime portrait target", {
+          runtimePortraitTarget: runtimePortraitTarget.toArray(),
+          runtimeTargetDeltaY,
+        });
+      }
+
+      if (runtimeTargetDeltaY < -0.08 && !runtimeBustLockWarnedRef.current) {
+        runtimeBustLockWarnedRef.current = true;
+        console.warn("Astronaut runtime bust lock drifted below portrait solver", {
+          portraitBaseTarget: preparedAsset.portraitState.portraitBaseTarget.toArray(),
+          runtimePortraitTarget: runtimePortraitTarget.toArray(),
+          runtimeTargetDeltaY,
+        });
+      }
+    }
+    updatePracticalLights(
+      animationRootRef.current,
+      preparedAsset.practicalLightBindings,
+      practicalLightRefs.current,
+      localLightPosition,
+      worldSample,
+    );
+  });
+
+  return (
+    <group
+      ref={presentationRef}
+      position={scene.stage.modelPosition}
+      rotation={scene.stage.modelRotation}
+      scale={scene.stage.revealScale}
+    >
+      <group ref={animationRootRef}>
+        <primitive object={preparedAsset.preparedScene} dispose={null} />
+
+        {scene.lights.practical.map((light, index) => (
+          <pointLight
+            key={`${scene.sceneLabel}-practical-${index}`}
+            ref={(node) => {
+              practicalLightRefs.current[index] = node;
+            }}
+            color={light.color}
+            decay={light.decay}
+            distance={light.distance}
+            intensity={light.intensity}
+          />
+        ))}
+      </group>
+    </group>
+  );
+}
+
+function prepareAstronautAsset(
+  sourceBindingScene: Group,
+  sourceTexturedMaterials: readonly Material[],
+  sourceAnimations: AnimationClip[],
+  scene: AstronautShowcaseSceneConfig,
+): PreparedAstronautAsset {
+  const preparedScene = normalizeAstronautScene(sourceBindingScene, scene);
+  const materialPreparation = mergeAstronautBindingAndTexturedMaterials(
+    preparedScene,
+    sourceTexturedMaterials,
+    scene.model.materials,
+  );
+  const sanitizedAnimations = sanitizeAstronautAnimations(sourceAnimations, scene);
+  const portraitBindings = bindPortraitSkeleton(preparedScene, scene);
+  const portraitState = resolvePortraitState(
+    preparedScene,
+    sanitizedAnimations,
+    portraitBindings,
+    scene,
+  );
+  const hasPortraitBindingBlockers =
+    portraitBindings.summary.missingFrameNodes.length > 0;
+
+  preparedScene.updateMatrixWorld(true);
+
+  return {
+    portraitFrameBindings: portraitBindings.frameBindings,
+    materialBindingSummary: materialPreparation.materialBindingSummary,
+    materialLookdevSummary: materialPreparation.materialLookdevSummary,
+    portraitBindingSummary: portraitBindings.summary,
+    portraitFocusBindings: hasPortraitBindingBlockers
+      ? []
+      : portraitBindings.focusBindings,
+    portraitState,
+    practicalLightBindings: bindPracticalLights(preparedScene, scene),
+    preparedScene,
+    sanitizedAnimations,
+  };
+}
+
+function sanitizeAstronautAnimations(
+  sourceClips: AnimationClip[],
+  scene: AstronautShowcaseSceneConfig,
+) {
+  const strippedNodes = new Set(
+    scene.model.animation.stripTranslationNodes.map((name) => name.toLowerCase()),
+  );
+
+  return sourceClips.map((clip) => {
+    const sanitizedClip = clip.clone();
+
+    sanitizedClip.tracks = clip.tracks
+      .filter((track) => {
+        const trackName = track.name.toLowerCase();
+        const [nodeName, propertyName] = trackName.split(".");
+
+        return !(propertyName === "position" && strippedNodes.has(nodeName));
+      })
+      .map((track) => track.clone());
+
+    sanitizedClip.resetDuration();
+    return sanitizedClip;
+  });
+}
+
+function normalizeAstronautScene(
+  sourceScene: Group,
+  scene: AstronautShowcaseSceneConfig,
+) {
+  const clonedScene = clone(sourceScene) as Group;
+  const bounds = new Box3().setFromObject(clonedScene);
+  const size = bounds.getSize(new Vector3());
+  const focusPoint = new Vector3(
+    bounds.min.x + size.x * scene.stage.focusAnchor[0],
+    bounds.min.y + size.y * scene.stage.focusAnchor[1],
+    bounds.min.z + size.z * scene.stage.focusAnchor[2],
+  );
+  const maxAxis = Math.max(size.x, size.y, size.z) || 1;
+  const scaleReference = size.y || maxAxis;
+  const scaleFactor = scene.stage.modelTargetSize / scaleReference;
+
+  clonedScene.position.sub(focusPoint);
+  clonedScene.scale.setScalar(scaleFactor);
+  clonedScene.updateMatrixWorld(true);
+
+  clonedScene.traverse((object) => {
+    const mesh = object as Mesh;
+
+    if (!mesh.isMesh) {
+      return;
+    }
+
+    mesh.castShadow = false;
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = false;
+  });
+
+  return clonedScene;
+}
+
+function mergeAstronautBindingAndTexturedMaterials(
+  preparedScene: Group,
+  texturedMaterials: readonly Material[],
+  materialsConfig: AstronautShowcaseSceneConfig["model"]["materials"],
+): {
+  materialBindingSummary: MaterialBindingSummary;
+  materialLookdevSummary: MaterialLookdevSummaryEntry[];
+} {
+  const bindingDiagnostics: MaterialSlotBindingDiagnostic[] = [];
+  const meshDiagnostics: MaterialMeshDiagnostic[] = [];
+  const missingMeshes: string[] = [];
+  const lookdevSummaryMap = createMaterialLookdevSummaryMap(
+    materialsConfig.lookdevProfiles,
+  );
+  const texturedMaterialMap = new Map<string, Material>();
+  const lookdevProfileMap = buildMaterialLookdevProfileMap(
+    materialsConfig.lookdevProfiles,
+  );
+  let totalMeshes = 0;
+  let readyMeshes = 0;
+
+  texturedMaterials.forEach((material) => {
+    if (!material.name) {
+      return;
+    }
+
+    texturedMaterialMap.set(material.name, material);
+  });
+
+  preparedScene.traverse((object) => {
+    const mesh = object as Mesh;
+
+    if (!mesh.isMesh) {
+      return;
+    }
+
+    totalMeshes += 1;
+
+    if (!mesh.material) {
+      missingMeshes.push(`${mesh.name} -> (missing material)`);
+      mesh.visible = false;
+      return;
+    }
+
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+
+    if (materials.length === 0) {
+      missingMeshes.push(`${mesh.name} -> (empty material array)`);
+      mesh.visible = false;
+      return;
+    }
+
+    let meshHasMissingTexturedMaterial = false;
+    const resolvedMaterials = materials.map((bindingMaterial, slotIndex) => {
+      const bindingMaterialName =
+        bindingMaterial.name || `(unnamed binding material ${slotIndex})`;
+      const texturedMaterial = bindingMaterial.name
+        ? texturedMaterialMap.get(bindingMaterial.name)
+        : undefined;
+      const resolvedMaterial = prepareResolvedMaterial(
+        (texturedMaterial ?? bindingMaterial).clone(),
+        materialsConfig.textureAnisotropy,
+        lookdevProfileMap,
+        lookdevSummaryMap,
+      );
+
+      if (!texturedMaterial) {
+        meshHasMissingTexturedMaterial = true;
+        missingMeshes.push(
+          `${mesh.name} -> ${bindingMaterialName} (missing textured material match)`,
+        );
+      }
+
+      bindingDiagnostics.push({
+        bindingMaterialName,
+        hasBaseColorMap: Boolean((resolvedMaterial as TextureBearingMaterial).map),
+        hasNormalMap: Boolean((resolvedMaterial as TextureBearingMaterial).normalMap),
+        meshName: mesh.name,
+        slotIndex,
+        texturedMaterialName: texturedMaterial?.name ?? null,
+      });
+
+      return resolvedMaterial;
+    });
+
+    mesh.material = Array.isArray(mesh.material)
+      ? resolvedMaterials
+      : resolvedMaterials[0];
+
+    meshDiagnostics.push({
+      hasBaseColorMap: resolvedMaterials.some((material) => {
+        return Boolean((material as TextureBearingMaterial).map);
+      }),
+      hasNormalMap: resolvedMaterials.some((material) => {
+        return Boolean((material as TextureBearingMaterial).normalMap);
+      }),
+      materialNames: resolvedMaterials.map((material) => material.name || "(unnamed)"),
+      meshName: mesh.name,
+    });
+    mesh.visible = true;
+    readyMeshes += meshHasMissingTexturedMaterial ? 0 : 1;
+  });
+
+  return {
+    materialBindingSummary: {
+      bindingDiagnostics,
+      meshDiagnostics,
+      missingMeshes,
+      readyMeshes,
+      totalMeshes,
+    },
+    materialLookdevSummary: Array.from(lookdevSummaryMap.values()),
+  };
+}
+
+function createMaterialLookdevSummaryMap(
+  lookdevProfiles: AstronautShowcaseSceneConfig["model"]["materials"]["lookdevProfiles"],
+) {
+  const profileNames = Object.keys(lookdevProfiles) as MaterialLookdevProfileName[];
+
+  return new Map<MaterialLookdevProfileName, MaterialLookdevSummaryEntry>(
+    profileNames.map((profileName) => {
+      const profile = lookdevProfiles[profileName];
+
+      return [
+        profileName,
+        {
+          appliedMaterialNames: [],
+          clearcoat: profile.clearcoat,
+          clearcoatRoughness: profile.clearcoatRoughness,
+          colorMultiply: profile.colorMultiply,
+          convertToPhysical: profile.convertToPhysical,
+          emissiveIntensity: profile.emissiveIntensity,
+          envMapIntensity: profile.envMapIntensity,
+          metalness: profile.metalness,
+          normalScale: profile.normalScale,
+          profileName,
+          roughness: profile.roughness,
+        },
+      ];
+    }),
+  );
+}
+
+function buildMaterialLookdevProfileMap(
+  lookdevProfiles: AstronautShowcaseSceneConfig["model"]["materials"]["lookdevProfiles"],
+) {
+  const profileMap = new Map<string, MaterialLookdevTarget>();
+  const profileNames = Object.keys(lookdevProfiles) as MaterialLookdevProfileName[];
+
+  profileNames.forEach((profileName) => {
+    const profile = lookdevProfiles[profileName];
+
+    profile.materialNames.forEach((materialName) => {
+      profileMap.set(materialName, {
+        profile,
+        profileName,
+      });
+    });
+  });
+
+  return profileMap;
+}
+
+function prepareResolvedMaterial(
+  material: Material,
+  anisotropy: number,
+  lookdevProfileMap: ReadonlyMap<string, MaterialLookdevTarget>,
+  lookdevSummaryMap: Map<MaterialLookdevProfileName, MaterialLookdevSummaryEntry>,
+) {
+  const preparedMaterial = applyMaterialLookdevProfile(
+    material,
+    lookdevProfileMap,
+    lookdevSummaryMap,
+  ) as TextureBearingMaterial;
+
+  preparedMaterial.needsUpdate = true;
+  applyTextureColorSpace(preparedMaterial, anisotropy);
+  return preparedMaterial;
+}
+
+function applyMaterialLookdevProfile(
+  material: Material,
+  lookdevProfileMap: ReadonlyMap<string, MaterialLookdevTarget>,
+  lookdevSummaryMap: Map<MaterialLookdevProfileName, MaterialLookdevSummaryEntry>,
+) {
+  const lookdevTarget = material.name
+    ? lookdevProfileMap.get(material.name)
+    : undefined;
+
+  if (!lookdevTarget) {
+    return material;
+  }
+
+  const lookdevSummary = lookdevSummaryMap.get(lookdevTarget.profileName);
+
+  if (lookdevSummary && !lookdevSummary.appliedMaterialNames.includes(material.name)) {
+    lookdevSummary.appliedMaterialNames.push(material.name);
+  }
+
+  const lookdevMaterial = ensureLookdevMaterialClass(
+    material,
+    lookdevTarget.profile.convertToPhysical,
+  );
+  const capableMaterial = lookdevMaterial as LookdevCapableMaterial;
+  const colorMultiply = new Color(lookdevTarget.profile.colorMultiply);
+
+  if (capableMaterial.color) {
+    capableMaterial.color.multiply(colorMultiply);
+  }
+
+  if (
+    capableMaterial.isMeshStandardMaterial ||
+    capableMaterial.isMeshPhysicalMaterial
+  ) {
+    capableMaterial.roughness = lookdevTarget.profile.roughness;
+    capableMaterial.metalness = lookdevTarget.profile.metalness;
+    capableMaterial.envMapIntensity = lookdevTarget.profile.envMapIntensity;
+  }
+
+  if (capableMaterial.normalMap) {
+    const normalScale = capableMaterial.normalScale ?? new Vector2(1, 1);
+
+    normalScale.set(
+      lookdevTarget.profile.normalScale,
+      lookdevTarget.profile.normalScale,
+    );
+    capableMaterial.normalScale = normalScale;
+  }
+
+  if (typeof capableMaterial.emissiveIntensity === "number") {
+    capableMaterial.emissiveIntensity = lookdevTarget.profile.emissiveIntensity;
+  }
+
+  if (capableMaterial.isMeshPhysicalMaterial) {
+    capableMaterial.clearcoat = lookdevTarget.profile.clearcoat;
+    capableMaterial.clearcoatRoughness = lookdevTarget.profile.clearcoatRoughness;
+  }
+
+  capableMaterial.needsUpdate = true;
+  return lookdevMaterial;
+}
+
+function ensureLookdevMaterialClass(material: Material, convertToPhysical: boolean) {
+  const capableMaterial = material as LookdevCapableMaterial;
+
+  if (
+    !convertToPhysical ||
+    capableMaterial.isMeshPhysicalMaterial ||
+    !capableMaterial.isMeshStandardMaterial
+  ) {
+    return material;
+  }
+
+  const physicalMaterial = new MeshPhysicalMaterial();
+  const standardMaterial = material as MeshStandardMaterial;
+
+  MeshStandardMaterial.prototype.copy.call(physicalMaterial, standardMaterial);
+  physicalMaterial.name = material.name;
+  return physicalMaterial;
+}
+
+function bindPortraitSkeleton(
+  preparedScene: Group,
+  scene: AstronautShowcaseSceneConfig,
+): PreparedPortraitBindings {
+  const skeletonBoneMap = buildSkeletonBoneMap(preparedScene);
+  const missingFocusNodes: string[] = [];
+  const resolvedFocusNodes: string[] = [];
+  const focusBindings = scene.stage.focusNodes
+    .map((nodeName, index) => {
+      const weight = scene.stage.focusWeights[index] ?? 0;
+      const node = resolvePortraitNode(preparedScene, skeletonBoneMap, nodeName);
+
+      if (!node) {
+        missingFocusNodes.push(nodeName);
+        return null;
+      }
+
+      if (weight <= 0) {
+        return null;
+      }
+
+      resolvedFocusNodes.push(nodeName);
+      return {
+        name: nodeName,
+        node,
+        weight,
+      } satisfies FocusNodeBinding;
+    })
+    .filter((binding): binding is FocusNodeBinding => binding !== null);
+
+  const frameBindings: PortraitFrameBindings = {
+    head: resolvePortraitNode(preparedScene, skeletonBoneMap, PORTRAIT_FRAME_NODE_NAMES.head),
+    hips: resolvePortraitNode(preparedScene, skeletonBoneMap, PORTRAIT_FRAME_NODE_NAMES.hips),
+    leftShoulder: resolvePortraitNode(
+      preparedScene,
+      skeletonBoneMap,
+      PORTRAIT_FRAME_NODE_NAMES.leftShoulder,
+    ),
+    rightShoulder: resolvePortraitNode(
+      preparedScene,
+      skeletonBoneMap,
+      PORTRAIT_FRAME_NODE_NAMES.rightShoulder,
+    ),
+  };
+  const missingFrameNodes = Object.entries(frameBindings)
+    .filter(([, node]) => !node)
+    .map(([key]) => PORTRAIT_FRAME_NODE_NAMES[key as keyof PortraitFrameBindings]);
+  const resolvedFrameNodes = Object.entries(frameBindings)
+    .filter(([, node]) => Boolean(node))
+    .map(([key]) => PORTRAIT_FRAME_NODE_NAMES[key as keyof PortraitFrameBindings]);
+
+  return {
+    focusBindings,
+    frameBindings,
+    summary: {
+      missingFocusNodes,
+      missingFrameNodes,
+      resolvedFocusNodes,
+      resolvedFrameNodes,
+      skeletonBoneCount: skeletonBoneMap.size,
+    },
+  };
+}
+
+function buildSkeletonBoneMap(preparedScene: Group) {
+  const skeletonBoneMap = new Map<string, Object3D>();
+
+  preparedScene.traverse((object) => {
+    const skinnedMesh = object as SkinnedMesh;
+
+    if (!skinnedMesh.isSkinnedMesh) {
+      return;
+    }
+
+    skinnedMesh.skeleton.bones.forEach((bone) => {
+      if (!bone.name || skeletonBoneMap.has(bone.name)) {
+        return;
+      }
+
+      skeletonBoneMap.set(bone.name, bone);
+    });
+  });
+
+  return skeletonBoneMap;
+}
+
+function resolvePortraitNode(
+  preparedScene: Group,
+  skeletonBoneMap: ReadonlyMap<string, Object3D>,
+  nodeName: string,
+) {
+  return skeletonBoneMap.get(nodeName) ?? preparedScene.getObjectByName(nodeName) ?? null;
+}
+
+function resolvePortraitState(
+  preparedScene: Group,
+  sanitizedAnimations: readonly AnimationClip[],
+  portraitBindings: PreparedPortraitBindings,
+  scene: AstronautShowcaseSceneConfig,
+): PreparedAstronautPortraitState {
+  const portraitTargetBias = createPortraitTargetBias(scene);
+  const fallbackTarget = new Vector3(
+    scene.stage.modelPosition[0] + scene.stage.compositionOffset[0],
+    scene.stage.modelPosition[1] + scene.stage.compositionOffset[1],
+    scene.stage.modelPosition[2] + scene.stage.compositionOffset[2],
+  ).add(portraitTargetBias);
+  const fallbackHeight = scene.stage.modelTargetSize * 0.56;
+  const fallbackWidth = fallbackHeight * 0.72;
+  const fallbackShoulderMid = fallbackTarget.clone();
+  const fallbackWaistAnchor = fallbackTarget.clone().add(
+    new Vector3(0, -(fallbackHeight * 0.5), 0),
+  );
+  const clip =
+    sanitizedAnimations.find(
+      (candidate) => candidate.name === scene.model.animation.clipName,
+    ) ?? sanitizedAnimations[0];
+  const hasBindingBlockers =
+    portraitBindings.summary.missingFrameNodes.length > 0;
+  const fallbackDistance = computeAutoFitDistance(
+    fallbackHeight,
+    fallbackWidth,
+    scene.camera.fov,
+    scene.stage.portraitFillRatio,
+    DEFAULT_VIEWPORT_ASPECT,
+    scene.camera.distanceBias,
+  );
+
+  if (
+    !clip ||
+    hasBindingBlockers ||
+    !portraitBindings.frameBindings.head ||
+    !portraitBindings.frameBindings.hips
+  ) {
+    return {
+      autoFitDistance: fallbackDistance,
+      portraitBaseTarget: fallbackTarget,
+      portraitHeight: fallbackHeight,
+      resolvedCameraDistance: fallbackDistance,
+      portraitWidth: fallbackWidth,
+      resolvedStartTime: scene.model.animation.startTime,
+      shoulderMid: fallbackShoulderMid,
+      waistAnchor: fallbackWaistAnchor,
+    };
+  }
+
+  const presentationBasis = createPresentationBasis(scene);
+  const mixer = new AnimationMixer(preparedScene);
+  const action = mixer.clipAction(clip);
+  const duration = clip.duration || 0;
+  const preferredTime = duration
+    ? scene.model.animation.startTime % duration
+    : scene.model.animation.startTime;
+  let resolvedStartTime = preferredTime;
+  let bestScore = Number.NEGATIVE_INFINITY;
+
+  action.play();
+
+  if (duration > 0) {
+    for (let index = 0; index < PORTRAIT_SAMPLE_COUNT; index += 1) {
+      const sampleTime = (duration * index) / PORTRAIT_SAMPLE_COUNT;
+
+      mixer.setTime(sampleTime);
+      preparedScene.updateMatrixWorld(true);
+
+      const score = scorePortraitPose(
+        sampleTime,
+        preferredTime,
+        portraitBindings,
+        presentationBasis,
+        scene,
+      );
+
+      if (score > bestScore) {
+        bestScore = score;
+        resolvedStartTime = sampleTime;
+      }
+    }
+  }
+
+  mixer.setTime(resolvedStartTime);
+  preparedScene.updateMatrixWorld(true);
+
+  const resolvedFrame = resolvePortraitFrameWorld(
+    portraitBindings.frameBindings,
+    presentationBasis,
+  );
+
+  if (!resolvedFrame) {
+    return {
+      autoFitDistance: fallbackDistance,
+      portraitBaseTarget: fallbackTarget,
+      portraitHeight: fallbackHeight,
+      resolvedCameraDistance: fallbackDistance,
+      portraitWidth: fallbackWidth,
+      resolvedStartTime,
+      shoulderMid: fallbackShoulderMid,
+      waistAnchor: fallbackWaistAnchor,
+    };
+  }
+
+  const portraitHeight = computePortraitHeightWorld(resolvedFrame);
+  const portraitWidth = computePortraitWidthWorld(resolvedFrame);
+  const portraitBaseTarget = computePortraitTargetWorld(resolvedFrame, portraitTargetBias);
+  const resolvedCameraDistance = computeAutoFitDistance(
+    portraitHeight,
+    portraitWidth,
+    scene.camera.fov,
+    scene.stage.portraitFillRatio,
+    DEFAULT_VIEWPORT_ASPECT,
+    scene.camera.distanceBias,
+  );
+
+  return {
+    autoFitDistance: resolvedCameraDistance,
+    portraitBaseTarget,
+    portraitHeight,
+    resolvedCameraDistance,
+    portraitWidth,
+    resolvedStartTime,
+    shoulderMid: resolvedFrame.shoulderMid,
+    waistAnchor: resolvedFrame.waistAnchor,
+  };
+}
+
+function createPresentationBasis(scene: AstronautShowcaseSceneConfig) {
+  const presentationBasis = new Group();
+
+  presentationBasis.position.set(...scene.stage.modelPosition);
+  presentationBasis.rotation.set(...scene.stage.modelRotation);
+  presentationBasis.scale.setScalar(scene.stage.revealScale);
+  presentationBasis.updateMatrixWorld(true);
+
+  return presentationBasis;
+}
+
+function scorePortraitPose(
+  sampleTime: number,
+  preferredTime: number,
+  portraitBindings: PreparedPortraitBindings,
+  presentationBasis: Group,
+  scene: AstronautShowcaseSceneConfig,
+) {
+  const resolvedFrame = resolvePortraitFrameWorld(
+    portraitBindings.frameBindings,
+    presentationBasis,
+  );
+
+  if (!resolvedFrame) {
+    return Number.NEGATIVE_INFINITY;
+  }
+
+  const portraitHeight = Math.max(
+    resolvedFrame.head.y - resolvedFrame.waistAnchor.y,
+    0.0001,
+  );
+  const shoulderDirection = resolvedFrame.rightShoulder
+    .clone()
+    .sub(resolvedFrame.leftShoulder)
+    .normalize();
+  const torsoUp = resolvedFrame.head
+    .clone()
+    .sub(resolvedFrame.waistAnchor)
+    .normalize();
+  const cameraDirection = new Vector3(
+    scene.camera.lateralOffset,
+    scene.camera.verticalOffset,
+    1,
+  ).normalize();
+  const torsoNormal = shoulderDirection.clone().cross(torsoUp).normalize();
+  const shoulderSpread = 1 - Math.abs(shoulderDirection.dot(cameraDirection));
+  const shoulderLevel =
+    1 -
+    Math.min(
+      1,
+      Math.abs(
+        resolvedFrame.leftShoulder.y - resolvedFrame.rightShoulder.y,
+      ) / portraitHeight,
+    );
+  const torsoFacing = Math.abs(torsoNormal.dot(cameraDirection));
+  const headLift = Math.min(
+    1,
+    Math.max(
+      0,
+      (resolvedFrame.head.y - resolvedFrame.shoulderMid.y) /
+        (portraitHeight * 0.22),
+    ),
+  );
+  const timeDistance = Math.abs(sampleTime - preferredTime);
+  const timeProximity =
+    portraitHeight > 0 && scene.model.animation.timeScale >= 0
+      ? 1 - Math.min(1, timeDistance / Math.max(0.1, 0.5))
+      : 1;
+  const shoulderSpreadScore = scorePortraitPoseCloseness(
+    shoulderSpread,
+    0.86,
+    0.22,
+  );
+  const torsoFacingScore = scorePortraitPoseCloseness(
+    torsoFacing,
+    0.82,
+    0.24,
+  );
+
+  return (
+    shoulderSpreadScore * 0.34 +
+    shoulderLevel * 0.14 +
+    torsoFacingScore * 0.3 +
+    headLift * 0.18 +
+    timeProximity * 0.04
+  );
+}
+
+function scorePortraitPoseCloseness(
+  value: number,
+  target: number,
+  tolerance: number,
+) {
+  return 1 - Math.min(1, Math.abs(value - target) / Math.max(tolerance, 0.0001));
+}
+
+function bindPracticalLights(
+  preparedScene: Group,
+  scene: AstronautShowcaseSceneConfig,
+) {
+  return scene.lights.practical.map((light) => ({
+    node: preparedScene.getObjectByName(light.nodeName) ?? null,
+    offset: new Vector3(...light.offset),
+  })) satisfies PracticalLightBinding[];
+}
+
+function computePortraitTargetWorld(
+  frame: ResolvedPortraitFrame,
+  portraitTargetBias: Vector3,
+) {
+  return writePortraitTargetWorld(
+    new Vector3(),
+    frame,
+    portraitTargetBias,
+  );
+}
+
+function writePortraitTargetWorld(
+  target: Vector3,
+  frame: ResolvedPortraitFrame,
+  portraitTargetBias: Vector3,
+) {
+  return target
+    .copy(frame.waistAnchor)
+    .lerp(frame.head, PORTRAIT_TARGET_HEAD_LERP)
+    .add(portraitTargetBias);
+}
+
+function computePortraitHeightWorld(frame: ResolvedPortraitFrame) {
+  return (
+    Math.max(frame.head.y - frame.waistAnchor.y, 0.0001) *
+    PORTRAIT_HEIGHT_SAFETY
+  );
+}
+
+function computePortraitWidthWorld(frame: ResolvedPortraitFrame) {
+  return (
+    Math.max(frame.leftShoulder.distanceTo(frame.rightShoulder), 0.0001) *
+    PORTRAIT_WIDTH_SAFETY
+  );
+}
+
+function computeAutoFitDistance(
+  portraitHeight: number,
+  portraitWidth: number,
+  fov: number,
+  portraitFillRatio: number,
+  aspect: number,
+  distanceBias: number,
+) {
+  const safeFillRatio = Math.max(0.2, portraitFillRatio);
+  const safeAspect = Math.max(aspect, 0.1);
+  const halfVerticalFov = MathUtils.degToRad(fov) * 0.5;
+  const halfHorizontalFov = Math.atan(Math.tan(halfVerticalFov) * safeAspect);
+  const verticalDistance =
+    portraitHeight / (2 * Math.tan(halfVerticalFov) * safeFillRatio);
+  const horizontalDistance =
+    portraitWidth / (2 * Math.tan(halfHorizontalFov) * safeFillRatio);
+
+  return Math.max(verticalDistance, horizontalDistance) + distanceBias;
+}
+
+export function resolveAstronautPortraitCameraDistance(
+  portraitState: PreparedAstronautPortraitState,
+  scene: AstronautShowcaseSceneConfig,
+  aspect: number,
+) {
+  return computeAutoFitDistance(
+    portraitState.portraitHeight,
+    portraitState.portraitWidth,
+    scene.camera.fov,
+    scene.stage.portraitFillRatio,
+    aspect,
+    scene.camera.distanceBias,
+  );
+}
+
+function createPortraitTargetBias(scene: AstronautShowcaseSceneConfig) {
+  return new Vector3(...scene.stage.portraitTargetBias);
+}
+
+function createResolvedPortraitFrame(): ResolvedPortraitFrame {
+  return {
+    head: new Vector3(),
+    hips: new Vector3(),
+    leftShoulder: new Vector3(),
+    rightShoulder: new Vector3(),
+    shoulderMid: new Vector3(),
+    waistAnchor: new Vector3(),
+  };
+}
+
+function resolvePortraitFrameWorld(
+  frameBindings: PortraitFrameBindings,
+  presentationBasis: Group,
+) {
+  if (
+    !frameBindings.head ||
+    !frameBindings.hips ||
+    !frameBindings.leftShoulder ||
+    !frameBindings.rightShoulder
+  ) {
+    return null;
+  }
+
+  const resolvedFrame = createResolvedPortraitFrame();
+  getPresentationWorldPosition(frameBindings.head, presentationBasis, resolvedFrame.head);
+  getPresentationWorldPosition(frameBindings.hips, presentationBasis, resolvedFrame.hips);
+  getPresentationWorldPosition(
+    frameBindings.leftShoulder,
+    presentationBasis,
+    resolvedFrame.leftShoulder,
+  );
+  getPresentationWorldPosition(
+    frameBindings.rightShoulder,
+    presentationBasis,
+    resolvedFrame.rightShoulder,
+  );
+  resolvedFrame.shoulderMid
+    .copy(resolvedFrame.leftShoulder)
+    .lerp(resolvedFrame.rightShoulder, 0.5);
+  resolvedFrame.waistAnchor
+    .copy(resolvedFrame.shoulderMid)
+    .lerp(resolvedFrame.hips, PORTRAIT_WAIST_LERP);
+
+  return resolvedFrame;
+}
+
+function getPresentationWorldPosition(
+  node: Object3D,
+  presentationBasis: Group,
+  target: Vector3,
+) {
+  return node.getWorldPosition(target).applyMatrix4(presentationBasis.matrixWorld);
+}
+
+function resolvePortraitFrameRuntimeWorld(
+  frameBindings: PortraitFrameBindings,
+  resolvedFrame: ResolvedPortraitFrame,
+) {
+  if (
+    !frameBindings.head ||
+    !frameBindings.hips ||
+    !frameBindings.leftShoulder ||
+    !frameBindings.rightShoulder
+  ) {
+    return null;
+  }
+
+  frameBindings.head.getWorldPosition(resolvedFrame.head);
+  frameBindings.hips.getWorldPosition(resolvedFrame.hips);
+  frameBindings.leftShoulder.getWorldPosition(resolvedFrame.leftShoulder);
+  frameBindings.rightShoulder.getWorldPosition(resolvedFrame.rightShoulder);
+  resolvedFrame.shoulderMid
+    .copy(resolvedFrame.leftShoulder)
+    .lerp(resolvedFrame.rightShoulder, 0.5);
+  resolvedFrame.waistAnchor
+    .copy(resolvedFrame.shoulderMid)
+    .lerp(resolvedFrame.hips, PORTRAIT_WAIST_LERP);
+
+  return resolvedFrame;
+}
+
+function updatePortraitTarget(
+  portraitFrameBindings: PortraitFrameBindings,
+  fallbackTarget: Vector3,
+  portraitTargetBias: Vector3,
+  portraitTargetRef: MutableRefObject<Vector3>,
+  runtimePortraitFrame: ResolvedPortraitFrame,
+  runtimePortraitTarget: Vector3,
+  delta: number,
+) {
+  const resolvedRuntimeFrame = resolvePortraitFrameRuntimeWorld(
+    portraitFrameBindings,
+    runtimePortraitFrame,
+  );
+
+  if (!resolvedRuntimeFrame) {
+    portraitTargetRef.current.lerp(fallbackTarget, 1 - Math.exp(-delta * 8));
+    return false;
+  }
+
+  writePortraitTargetWorld(
+    runtimePortraitTarget,
+    resolvedRuntimeFrame,
+    portraitTargetBias,
+  );
+  portraitTargetRef.current.lerp(
+    runtimePortraitTarget,
+    1 - Math.exp(-delta * 10),
+  );
+  return true;
+}
+
+function updatePracticalLights(
+  animationRoot: Group,
+  bindings: readonly PracticalLightBinding[],
+  lightRefs: readonly (PointLight | null)[],
+  localLightPosition: Vector3,
+  worldSample: Vector3,
+) {
+  bindings.forEach(({ node, offset }, index) => {
+    const light = lightRefs[index];
+
+    if (!light) {
+      return;
+    }
+
+    if (!node) {
+      light.visible = false;
+      return;
+    }
+
+    node.getWorldPosition(worldSample);
+    localLightPosition.copy(worldSample);
+    animationRoot.worldToLocal(localLightPosition);
+    localLightPosition.add(offset);
+
+    light.visible = true;
+    light.position.copy(localLightPosition);
+  });
+}
+
+function applyTextureColorSpace(
+  material: TextureBearingMaterial,
+  anisotropy: number,
+) {
+  const colorTextures = [material.map, material.emissiveMap];
+  const dataTextures = [
+    material.alphaMap,
+    material.aoMap,
+    material.metalnessMap,
+    material.normalMap,
+    material.roughnessMap,
+  ];
+
+  colorTextures.forEach((texture) => {
+    if (!texture) {
+      return;
+    }
+
+    texture.anisotropy = anisotropy;
+    texture.colorSpace = SRGBColorSpace;
+    texture.needsUpdate = true;
+  });
+
+  dataTextures.forEach((texture) => {
+    if (!texture) {
+      return;
+    }
+
+    texture.anisotropy = anisotropy;
+    texture.colorSpace = NoColorSpace;
+    texture.needsUpdate = true;
+  });
+}

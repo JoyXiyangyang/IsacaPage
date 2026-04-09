@@ -30,10 +30,9 @@ import { markHeroProfile } from "@/lib/hero-profiler";
 import type { HeroSceneConfig } from "@/src/config";
 
 type StationHeroRigProps = {
-  astronautPrepared?: boolean;
   astronautVisible?: boolean;
+  onAstronautReady?: () => void;
   onHiddenMountReady?: () => void;
-  prepared: boolean;
   scene: HeroSceneConfig;
   visible?: boolean;
 };
@@ -44,22 +43,21 @@ type StationSurfaceTextures = {
 };
 
 export function StationHeroRig({
-  astronautPrepared = false,
   astronautVisible = false,
+  onAstronautReady,
   onHiddenMountReady,
-  prepared,
   scene,
   visible = false,
 }: StationHeroRigProps) {
-  if (!prepared || !scene.resources.full.stationModel) {
+  if (!scene.resources.full.stationModel) {
     return null;
   }
 
   return (
     <Suspense fallback={null}>
       <StationFull
-        astronautPrepared={astronautPrepared}
         astronautVisible={astronautVisible}
+        onAstronautReady={onAstronautReady}
         onHiddenMountReady={onHiddenMountReady}
         scene={scene}
         visible={visible}
@@ -69,14 +67,14 @@ export function StationHeroRig({
 }
 
 function StationFull({
-  astronautPrepared,
   astronautVisible,
+  onAstronautReady,
   onHiddenMountReady,
   scene,
   visible,
 }: {
-  astronautPrepared: boolean;
   astronautVisible: boolean;
+  onAstronautReady?: () => void;
   onHiddenMountReady?: () => void;
   scene: HeroSceneConfig;
   visible: boolean;
@@ -92,7 +90,9 @@ function StationFull({
   const spinInitializedRef = useRef(false);
   const hiddenMountReadyNotifiedRef = useRef(false);
   const visibilityStateRef = useRef(visible);
-  const currentSpinAxisRef = useRef(new Vector3(...scene.assets.station.spinAxes.primary).normalize());
+  const currentSpinAxisRef = useRef(
+    new Vector3(...scene.assets.station.spinAxes.primary).normalize(),
+  );
   const primarySpinAxis = useMemo(
     () => new Vector3(...scene.assets.station.spinAxes.primary).normalize(),
     [scene.assets.station.spinAxes.primary],
@@ -164,7 +164,11 @@ function StationFull({
       visible={visible}
     >
       <group ref={spinRef}>
-        <group ref={modelAnchorRef} position={[0.18, 0.12, 0.18]} rotation={[0.06, 0.03, 0.04]}>
+        <group
+          ref={modelAnchorRef}
+          position={[0.18, 0.12, 0.18]}
+          rotation={[0.06, 0.03, 0.04]}
+        >
           <NormalizedGlbModel
             materialMode="station"
             materialRepair={materialRepair}
@@ -176,7 +180,7 @@ function StationFull({
       </group>
       <AstronautEvaRig
         currentSpinAxisRef={currentSpinAxisRef}
-        prepared={astronautPrepared}
+        onReady={onAstronautReady}
         scene={scene}
         spinAngleRef={spinAngleRef}
         visible={astronautVisible}
@@ -412,9 +416,10 @@ function useStationMotion({
 
     if (spinRef.current) {
       const cycleDuration = Math.max(1, scene.assets.station.spinCycleDuration);
-      const blendProgress = scene.assets.station.spinBlendMode === "ping-pong"
-        ? 0.5 - 0.5 * Math.cos((motionElapsed * Math.PI * 2) / cycleDuration)
-        : 0;
+      const blendProgress =
+        scene.assets.station.spinBlendMode === "ping-pong"
+          ? 0.5 - 0.5 * Math.cos((motionElapsed * Math.PI * 2) / cycleDuration)
+          : 0;
 
       currentSpinAxisRef.current
         .lerpVectors(primarySpinAxis, secondarySpinAxis, blendProgress)

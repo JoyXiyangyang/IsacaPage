@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -23,8 +31,8 @@ import { markHeroProfile } from "@/lib/hero-profiler";
 import type { HeroSceneConfig } from "@/src/config";
 
 type PlanetBackdropProps = {
+  onTexturedReady?: () => void;
   scene: HeroSceneConfig;
-  texturedReady: boolean;
 };
 
 type PlanetTextures = {
@@ -37,7 +45,7 @@ type PlanetTextures = {
 
 const SURFACE_NORMAL_SCALE = new Vector2(0.42, 0.42);
 
-export function PlanetBackdrop({ scene, texturedReady }: PlanetBackdropProps) {
+export function PlanetBackdrop({ onTexturedReady, scene }: PlanetBackdropProps) {
   const groupRef = useRef<Group>(null);
   const blendRef = useRef(0);
   const placeholderSurfaceRef = useRef<MeshBasicMaterial>(null);
@@ -45,15 +53,25 @@ export function PlanetBackdrop({ scene, texturedReady }: PlanetBackdropProps) {
   const texturedSurfaceRef = useRef<MeshPhysicalMaterial>(null);
   const texturedCloudRef = useRef<MeshStandardMaterial>(null);
   const texturedAtmosphereRef = useRef<MeshBasicMaterial>(null);
+  const [texturedMounted, setTexturedMounted] = useState(false);
   const radius = scene.assets.planet.full.targetSize * 0.5;
   const atmosphereOpacity = 0.05 * scene.assets.planet.rimStrength;
+
+  useEffect(() => {
+    setTexturedMounted(false);
+  }, [scene.sceneLabel]);
+
+  const handleTexturedReady = useCallback(() => {
+    setTexturedMounted(true);
+    onTexturedReady?.();
+  }, [onTexturedReady]);
 
   useFrame((_, delta) => {
     if (groupRef.current) {
       groupRef.current.rotation.y += delta * scene.assets.planet.spinSpeed;
     }
 
-    blendRef.current = MathUtils.damp(blendRef.current, texturedReady ? 1 : 0, 4.6, delta);
+    blendRef.current = MathUtils.damp(blendRef.current, texturedMounted ? 1 : 0, 4.6, delta);
     const placeholderOpacity = 1 - blendRef.current;
     const texturedOpacity = blendRef.current;
 
@@ -102,16 +120,17 @@ export function PlanetBackdrop({ scene, texturedReady }: PlanetBackdropProps) {
         />
       </mesh>
 
-      {texturedReady ? (
+      <Suspense fallback={null}>
         <PlanetTexturedLayers
           atmosphereOpacity={atmosphereOpacity}
           atmosphereRef={texturedAtmosphereRef}
           cloudRef={texturedCloudRef}
+          onReady={handleTexturedReady}
           radius={radius}
           scene={scene}
           surfaceRef={texturedSurfaceRef}
         />
-      ) : null}
+      </Suspense>
     </group>
   );
 }
@@ -120,6 +139,7 @@ function PlanetTexturedLayers({
   atmosphereOpacity,
   atmosphereRef,
   cloudRef,
+  onReady,
   radius,
   scene,
   surfaceRef,
@@ -127,6 +147,7 @@ function PlanetTexturedLayers({
   atmosphereOpacity: number;
   atmosphereRef: RefObject<MeshBasicMaterial | null>;
   cloudRef: RefObject<MeshStandardMaterial | null>;
+  onReady?: () => void;
   radius: number;
   scene: HeroSceneConfig;
   surfaceRef: RefObject<MeshPhysicalMaterial | null>;
@@ -135,7 +156,8 @@ function PlanetTexturedLayers({
 
   useEffect(() => {
     markHeroProfile("planet:ready");
-  }, []);
+    onReady?.();
+  }, [onReady]);
 
   return (
     <>
@@ -229,7 +251,7 @@ function usePlanetTextures(scene: HeroSceneConfig): PlanetTextures {
       roughness,
       emissive,
     };
-  }, [albedo, clouds, normal, roughness, emissive]);
+  }, [albedo, clouds, emissive, normal, roughness]);
 }
 
 function configureTexture(texture: Texture, isColor: boolean) {

@@ -2,7 +2,7 @@
 
 ## 目标
 
-当前架构服务于一个可持续扩展的个人宣传主页，重点是把电影海报式首屏、桌面端 full-only 的第二屏 Firewatch 官方 9 层 PNG 直连 keyart 舞台，以及第三屏全屏交互式 showcase stage 隔离开。
+当前架构服务于一个可持续扩展的个人宣传主页，重点是把电影海报式首屏、首屏后的独立宇航员人物插屏、桌面端 full-only 的 Firewatch 官方 9 层 PNG keyart 舞台，以及最后的全屏交互式 showcase stage 隔离开。
 
 ## 分层
 
@@ -14,11 +14,13 @@
 
 ## 首页结构
 
-- `HomePageGate`: 首页总入口，先判断当前环境是否满足桌面端、WebGL 和 reduced motion 访问条件，再决定渲染 full 首页或整页兼容性提示。
+- `HomePageGate`: 首页总入口，先判断当前环境是否满足桌面端、WebGL 和 reduced motion 访问条件，再决定渲染 full 首页或整页兼容性提示。full 模式下会在幕布阶段的首个 idle 窗口预取后续三屏 chunk，并把真实挂载延后到幕布离场后，避免 below-the-fold 逻辑进入首页初始包。
 - `HomeUnsupportedStage`: 非桌面设备、无 WebGL 或系统 reduced motion 时的整页提示页。
-- `Hero3DSection`: full 模式下的首屏总入口；支持环境下尽早挂载 Canvas，并让背景、地球、空间站和 EVA 在同一套 3D 世界里按 prepared -> visible 两阶段接管。首屏现在额外带有 `active / cooling / sleeping / warming` 生命周期，用于滑出后冻结渲染、滑回时平滑唤醒。
+- `HomeCurtainLoader`: full 首页分支内的五段幕布加载层；兼容性 gate 未通过时不挂载。它至少播放 3 秒倒计时，并等待 Hero readiness 变为就绪后按左到右阶梯式上拉离场。
+- `Hero3DSection`: full 模式下的首屏总入口；支持环境下尽早挂载 Canvas，并让背景、地球、空间站和 EVA 在同一套 3D 世界里按 prepared -> visible 两阶段接管。首屏现在额外带有 `active / cooling / sleeping / warming` 生命周期，用于滑出后冻结渲染、滑回时平滑唤醒；Hero 资源 readiness 也改成聚合真实场景子树 mounted 信号，不再并行跑第二套手动预热 loader。
 - `HeroPosterOverlay`: 海报式标题层，只保留顶部标签、主标题、简介和滚动提示。
-- `HeroCanvas`: 首屏 Canvas 挂载与 full 场景入口；启动期只做内部 DPR / antialias 节流，并把 station / astronaut 的准备态与可见态拆开，避免 reveal 当帧才做重初始化。首页滑出主视区后会把 Canvas 切到 `frameloop="never"` 的 sleeping 状态，返回时先 warming 再回 full。
+- `HeroCanvas`: 首屏 Canvas 挂载与 full 场景入口；启动期只做内部 DPR / antialias 节流，并把 station / astronaut 的准备态与可见态拆开，避免 reveal 当帧才做重初始化。幕布仍覆盖首屏时只跑 reduced budget，首页滑出主视区或标签页进入后台后会把 Canvas 切到 `frameloop="never"` 的 sleeping 状态，返回时先 warming 再回 full。
+- `AstronautShowcaseSection`: 插在 Hero 和 narrative 之间的独立人物展示页；采用 `180vh` 外层加 `100vh sticky stage`，右上角极简文案，内部挂一套独立的宇航员 Canvas / Scene / Rig，不复用 Hero 的模型挂载和材质修复链路。当前模型链路会把保留 mesh->material 绑定的 `bindingUrl` glTF 与带完整贴图材质定义的 `texturedUrl` glTF 在运行时合并，再基于最终 scene 的 `Head / Neck / Spine / Shoulders` 骨骼求 portrait state，并叠加一层配置化 `portraitTargetBias` 做艺术定向。双源合并后的材质还会继续按 `lookdevProfiles.visor / whiteArmor / darkSuit` 做分层调校；Canvas renderer 明确使用 ACES tone mapping 和配置化 exposure，让面罩反射、白甲镜面和 practical bloom 不再被默认映射压平。Canvas 首帧和运行时相机都只使用这份 portrait state；动画会在 rig 内去掉 `Hips / Spine` translation 轨道，并在准备阶段自动挑选更稳定的起始 pose 与 auto-fit distance，避免固定镜头下的人物漂移出框或只剩下半身。
 - `HeroScene`: 首屏 3D 场景本体，负责镜头、灯光、纹理化银河/星云背景、软边星点、streak 远景流量和构图调度。
 - `NarrativeMotionSection`: 第二屏桌面端 full-only 的 Firewatch 官方 PNG keyart 舞台。它把 Hero 的离港势能接成一段 `离港薄幕 -> 官网 9 层 keyart -> 独立 Ishimura 标识 -> 右下角角标 -> 黑岩 handoff` 的连续滚动转场。
 - `ProjectsShowcaseSection`: 第三屏全屏双轨 scanner card stream；以配置驱动的交错分轨卡片实例为唯一数据源，并在客户端运行由双 TrackStreamController 和独立 ParticleScannerSystem 组成的第三屏子系统、错位双 scanner light bar、normal/ascii 裁切和直接跳转。
@@ -52,10 +54,11 @@
 
 ## 配置边界
 
-- `src/config/home.ts` 负责 hero、unsupported、narrative 的文案与区块结构；第二屏 narrative 当前只保留 `eyebrow / headline / exitHint`，并把文案块锚到右下角。
+- `src/config/home.ts` 负责 hero、astronautShowcase、curtainLoader、unsupported、narrative 的文案与区块结构；宇航员插屏当前只保留 `eyebrow / title / description` 三段文案，第二屏 narrative 继续只保留 `eyebrow / headline / exitHint`。
 - `src/config/showcase.ts` 负责第三屏 section 文案、分组元数据、mixed showcase items、每张卡片的 `href / target / surface`，以及类型差异字段。
 - `src/config/hero-scene.ts` 负责 Hero 的地球纹理栈、深空背景、星点 sprite、模型路径、镜头、自转、EVA 轨道和资产署名元数据。
-- `src/config/motion.ts` 负责 full 模式运行参数、Hero 的 `warmup / prepared / reveal` 节奏与 sleep/wake 阈值、第二屏桌面舞台 token，以及第三屏的 `tracks[*].defaultDirection / laneOffsetY / scannerOffsetPercent / asciiRevealSide / seamSide`、`copyDesktopAnchor / copyMobileAnchor / streamBaseSpeed / railBaseIntensity / railScanIntensity / railBaseParticles / railScanParticles / railTransitionSpeed / trackDrifterCount` 等 scanner stage token。
+- `src/config/astronaut-scene.ts` 负责宇航员插屏的双源 glTF 路径、胸像构图参数、程序化环境反射、三灯布局、practical lights、后期参数、tone mapping exposure、动画起始相位和双源材质合并 + lookdev profile 运行参数。
+- `src/config/motion.ts` 负责 full 模式运行参数、Hero 的 `warmup / prepared / reveal` 节奏与 sleep/wake 阈值、幕布加载层倒计时 / 分片 / 阶梯上拉 token、宇航员插屏的 sticky / reveal / exit / cameraDrift / modelFloat token、第二屏桌面舞台 token，以及第三屏的 `tracks[*].defaultDirection / laneOffsetY / scannerOffsetPercent / asciiRevealSide / seamSide`、`copyDesktopAnchor / copyMobileAnchor / streamBaseSpeed / railBaseIntensity / railScanIntensity / railBaseParticles / railScanParticles / railTransitionSpeed / trackDrifterCount` 等 scanner stage token。
 
 ## 第三屏资产策略
 
@@ -75,10 +78,6 @@
   - 一张由 `parallax8` 底部裁出的连续底带 `public/png/parallax8-bottom-strip.png`
   - 一个运行时 cleanup patch 和黑岩 handoff matte
 - 旧的 `public/textures/narrative/` 本地 SVG 景片已不再作为第二屏运行时资产。
-
-
-
-
 
 
 

@@ -228,7 +228,6 @@ export function NarrativeMotionSection({
               fill
               sizes="100vw"
               draggable={false}
-              priority={layer.priority}
               className="pointer-events-none select-none object-fill object-bottom"
             />
           </div>

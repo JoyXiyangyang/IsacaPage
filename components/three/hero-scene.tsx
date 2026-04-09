@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { PerspectiveCamera, useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
@@ -21,18 +21,15 @@ import {
 
 import { PlanetBackdrop } from "@/components/three/planet-backdrop";
 import { StationHeroRig } from "@/components/three/station-hero-rig";
+import type { HeroAssetReadinessCallbacks } from "@/hooks/use-hero-asset-readiness";
 import type { HeroSceneConfig } from "@/src/config";
 
 type HeroSceneProps = {
-  astronautPrepared?: boolean;
+  assetReadinessCallbacks: HeroAssetReadinessCallbacks;
   astronautVisible?: boolean;
-  backgroundReady?: boolean;
   effectsEnabled?: boolean;
-  onStationHiddenMountReady?: () => void;
-  planetReady?: boolean;
   progressiveIntro?: boolean;
   scene: HeroSceneConfig;
-  stationPrepared?: boolean;
   stationVisible?: boolean;
 };
 
@@ -42,15 +39,11 @@ type BackgroundSpriteTextures = {
 };
 
 export function HeroScene({
-  astronautPrepared = false,
+  assetReadinessCallbacks,
   astronautVisible = false,
-  backgroundReady = false,
   effectsEnabled = false,
-  onStationHiddenMountReady,
-  planetReady = false,
   progressiveIntro = false,
   scene,
-  stationPrepared = false,
   stationVisible = false,
 }: HeroSceneProps) {
   return (
@@ -64,18 +57,21 @@ export function HeroScene({
       />
       <CameraRig progressiveIntro={progressiveIntro} scene={scene} />
       <HeroSceneLights scene={scene} />
-      {backgroundReady ? (
-        <Suspense fallback={null}>
-          <BackgroundLayerStack scene={scene} />
-        </Suspense>
-      ) : null}
-      <PlanetBackdrop scene={scene} texturedReady={planetReady} />
-      <HeroFleetLayout
-        astronautPrepared={astronautPrepared}
-        astronautVisible={astronautVisible}
-        onStationHiddenMountReady={onStationHiddenMountReady}
+      <Suspense fallback={null}>
+        <BackgroundLayerStack
+          onReady={assetReadinessCallbacks.onBackgroundReady}
+          scene={scene}
+        />
+      </Suspense>
+      <PlanetBackdrop
+        onTexturedReady={assetReadinessCallbacks.onPlanetReady}
         scene={scene}
-        stationPrepared={stationPrepared}
+      />
+      <HeroFleetLayout
+        astronautVisible={astronautVisible}
+        onAstronautReady={assetReadinessCallbacks.onAstronautPrepared}
+        onStationHiddenMountReady={assetReadinessCallbacks.onStationPrepared}
+        scene={scene}
         stationVisible={stationVisible}
       />
       {effectsEnabled && scene.resources.full.bloom ? (
@@ -93,8 +89,18 @@ export function HeroScene({
   );
 }
 
-function BackgroundLayerStack({ scene }: { scene: HeroSceneConfig }) {
+function BackgroundLayerStack({
+  onReady,
+  scene,
+}: {
+  onReady?: () => void;
+  scene: HeroSceneConfig;
+}) {
   const sprites = useBackgroundSpriteTextures(scene);
+
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
 
   return (
     <>
@@ -107,18 +113,16 @@ function BackgroundLayerStack({ scene }: { scene: HeroSceneConfig }) {
 }
 
 function HeroFleetLayout({
-  astronautPrepared,
   astronautVisible,
+  onAstronautReady,
   onStationHiddenMountReady,
   scene,
-  stationPrepared,
   stationVisible,
 }: {
-  astronautPrepared: boolean;
   astronautVisible: boolean;
+  onAstronautReady?: () => void;
   onStationHiddenMountReady?: () => void;
   scene: HeroSceneConfig;
-  stationPrepared: boolean;
   stationVisible: boolean;
 }) {
   const groupRef = useRef<Group>(null);
@@ -158,10 +162,9 @@ function HeroFleetLayout({
   return (
     <group ref={groupRef} position={[0.82, 0.10, 0]}>
       <StationHeroRig
-        astronautPrepared={astronautPrepared}
         astronautVisible={astronautVisible}
+        onAstronautReady={onAstronautReady}
         onHiddenMountReady={onStationHiddenMountReady}
-        prepared={stationPrepared}
         scene={scene}
         visible={stationVisible}
       />
@@ -632,11 +635,3 @@ function useBackgroundSpriteTextures(scene: HeroSceneConfig): BackgroundSpriteTe
     };
   }, [starSprite, trafficSprite]);
 }
-
-
-
-
-
-
-
-

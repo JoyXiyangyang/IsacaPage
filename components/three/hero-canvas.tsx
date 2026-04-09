@@ -1,10 +1,13 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 
 import { HeroScene } from "@/components/three/hero-scene";
-import type { HeroAssetReadiness } from "@/hooks/use-hero-asset-readiness";
+import type {
+  HeroAssetReadiness,
+  HeroAssetReadinessCallbacks,
+} from "@/hooks/use-hero-asset-readiness";
 import type { HeroLifecycleState } from "@/hooks/use-hero-lifecycle";
 import { markHeroProfile } from "@/lib/hero-profiler";
 import type { HeroSceneConfig, MotionConfig } from "@/src/config";
@@ -21,6 +24,8 @@ type HeroCanvasBudget = "full" | "reduced" | "sleep";
 
 type HeroCanvasProps = {
   assetReadiness: HeroAssetReadiness;
+  assetReadinessCallbacks: HeroAssetReadinessCallbacks;
+  curtainActive: boolean;
   lifecycle: HeroLifecycleState;
   motion: MotionConfig;
   scene: HeroSceneConfig;
@@ -28,61 +33,50 @@ type HeroCanvasProps = {
 
 export function HeroCanvas({
   assetReadiness,
+  assetReadinessCallbacks,
+  curtainActive,
   lifecycle,
   motion,
   scene,
 }: HeroCanvasProps) {
-  const [stationPrepared, setStationPrepared] = useState(false);
-  const [stationMountedReady, setStationMountedReady] = useState(false);
   const [stationVisible, setStationVisible] = useState(false);
-  const [astronautPrepared, setAstronautPrepared] = useState(false);
   const [astronautVisible, setAstronautVisible] = useState(false);
   const [effectsReady, setEffectsReady] = useState(false);
   const [introSettled, setIntroSettled] = useState(false);
+  const [tabVisible, setTabVisible] = useState(
+    typeof document === "undefined" ? true : !document.hidden,
+  );
 
   useEffect(() => {
-    setStationPrepared(false);
-    setStationMountedReady(false);
+    if (typeof document === "undefined") {
+      return;
+    }
+
+    const handleVisibilityChange = () => {
+      setTabVisible(!document.hidden);
+    };
+
+    handleVisibilityChange();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  useEffect(() => {
     setStationVisible(false);
-    setAstronautPrepared(false);
     setAstronautVisible(false);
     setEffectsReady(false);
     setIntroSettled(false);
   }, [scene.sceneLabel]);
 
   useEffect(() => {
-    if (!assetReadiness.stationPrepared) {
+    if (!assetReadiness.stationPrepared || !scene.resources.full.stationModel) {
       return;
     }
 
-    startTransition(() => {
-      markHeroProfile("station:prepare-start");
-      setStationPrepared(true);
-    });
-  }, [assetReadiness.stationPrepared]);
-
-  const handleStationHiddenMountReady = useCallback(() => {
-    startTransition(() => {
-      setStationMountedReady(true);
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!assetReadiness.astronautPrepared || !scene.resources.full.astronaut) {
-      return;
-    }
-
-    startTransition(() => {
-      markHeroProfile("astronaut:prepare-start");
-      setAstronautPrepared(true);
-    });
-  }, [assetReadiness.astronautPrepared, scene.resources.full.astronaut]);
-
-  useEffect(() => {
-    if (!stationPrepared || !stationMountedReady) {
-      return;
-    }
-
+    markHeroProfile("station:prepare-start");
     const timer = window.setTimeout(() => {
       startTransition(() => {
         markHeroProfile("station:mount-start");
@@ -93,13 +87,18 @@ export function HeroCanvas({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [motion.hero.stationRevealDelayMs, stationMountedReady, stationPrepared]);
+  }, [
+    assetReadiness.stationPrepared,
+    motion.hero.stationRevealDelayMs,
+    scene.resources.full.stationModel,
+  ]);
 
   useEffect(() => {
-    if (!stationVisible || !astronautPrepared || !scene.resources.full.astronaut) {
+    if (!stationVisible || !assetReadiness.astronautPrepared || !scene.resources.full.astronaut) {
       return;
     }
 
+    markHeroProfile("astronaut:prepare-start");
     const timer = window.setTimeout(() => {
       startTransition(() => {
         markHeroProfile("astronaut:mount-start");
@@ -111,7 +110,7 @@ export function HeroCanvas({
       window.clearTimeout(timer);
     };
   }, [
-    astronautPrepared,
+    assetReadiness.astronautPrepared,
     scene.assets.astronaut.revealDelay,
     scene.resources.full.astronaut,
     stationVisible,
@@ -171,9 +170,9 @@ export function HeroCanvas({
   }, [scene.assets.station.introDuration, stationVisible]);
 
   const renderBudget: HeroCanvasBudget =
-    lifecycle === "sleeping"
+    !tabVisible || lifecycle === "sleeping"
       ? "sleep"
-      : lifecycle === "warming"
+      : curtainActive || lifecycle === "warming"
         ? "reduced"
         : "full";
   const progressiveIntro = !introSettled;
@@ -185,9 +184,7 @@ export function HeroCanvas({
         : [...motion.performance.fullDpr];
   const frameloop = renderBudget === "sleep" ? "never" : "always";
   const bloomEnabled =
-    effectsReady &&
-    scene.resources.full.bloom &&
-    renderBudget === "full";
+    effectsReady && scene.resources.full.bloom && renderBudget === "full";
 
   return (
     <div className="absolute inset-0">
@@ -205,15 +202,11 @@ export function HeroCanvas({
         }}
       >
         <HeroScene
-          astronautPrepared={astronautPrepared && scene.resources.full.astronaut}
+          assetReadinessCallbacks={assetReadinessCallbacks}
           astronautVisible={astronautVisible && scene.resources.full.astronaut}
-          backgroundReady={assetReadiness.backgroundReady}
           effectsEnabled={bloomEnabled}
-          onStationHiddenMountReady={handleStationHiddenMountReady}
-          planetReady={assetReadiness.planetReady}
           progressiveIntro={progressiveIntro}
           scene={scene}
-          stationPrepared={stationPrepared}
           stationVisible={stationVisible}
         />
       </Canvas>

@@ -1,6 +1,12 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  type MutableRefObject,
+} from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   CylinderGeometry,
@@ -25,7 +31,7 @@ import type { HeroSceneConfig } from "@/src/config";
 
 type AstronautEvaRigProps = {
   currentSpinAxisRef: MutableRefObject<Vector3>;
-  prepared: boolean;
+  onReady?: () => void;
   scene: HeroSceneConfig;
   spinAngleRef: MutableRefObject<number>;
   visible: boolean;
@@ -38,12 +44,12 @@ const TETHER_FALLBACK_AXIS = new Vector3(0, 0, 1);
 
 export function AstronautEvaRig({
   currentSpinAxisRef,
-  prepared,
+  onReady,
   scene,
   spinAngleRef,
   visible,
 }: AstronautEvaRigProps) {
-  if (!prepared || !scene.resources.full.astronaut) {
+  if (!scene.resources.full.astronaut) {
     return null;
   }
 
@@ -51,6 +57,7 @@ export function AstronautEvaRig({
     <Suspense fallback={null}>
       <AstronautEva
         currentSpinAxisRef={currentSpinAxisRef}
+        onReady={onReady}
         scene={scene}
         spinAngleRef={spinAngleRef}
         visible={visible}
@@ -61,11 +68,13 @@ export function AstronautEvaRig({
 
 function AstronautEva({
   currentSpinAxisRef,
+  onReady,
   scene,
   spinAngleRef,
   visible,
 }: {
   currentSpinAxisRef: MutableRefObject<Vector3>;
+  onReady?: () => void;
   scene: HeroSceneConfig;
   spinAngleRef: MutableRefObject<number>;
   visible: boolean;
@@ -99,7 +108,9 @@ function AstronautEva({
   const tetherVelocityRef = useMemo(() => new Vector3(), []);
   const tetherDynamicControlARef = useMemo(() => new Vector3(), []);
   const tetherDynamicControlBRef = useMemo(() => new Vector3(), []);
-  const previousAstronautPositionRef = useRef(new Vector3(...scene.assets.astronaut.baseOffset));
+  const previousAstronautPositionRef = useRef(
+    new Vector3(...scene.assets.astronaut.baseOffset),
+  );
   const tetherSegmentRefs = useRef<Array<Mesh | null>>([]);
   const tetherJointRefs = useRef<Array<Mesh | null>>([]);
   const tether = scene.assets.astronaut.tether;
@@ -121,7 +132,12 @@ function AstronautEva({
     [tether.radialSegments],
   );
   const tetherJointGeometry = useMemo(
-    () => new SphereGeometry(1, Math.max(8, tether.radialSegments), Math.max(6, tether.radialSegments - 1)),
+    () =>
+      new SphereGeometry(
+        1,
+        Math.max(8, tether.radialSegments),
+        Math.max(6, tether.radialSegments - 1),
+      ),
     [tether.radialSegments],
   );
   const tetherDetailTexture = useMemo(
@@ -144,7 +160,8 @@ function AstronautEva({
 
   useEffect(() => {
     markHeroProfile("astronaut:ready");
-  }, []);
+    onReady?.();
+  }, [onReady]);
 
   useEffect(() => {
     const anchor = new Vector3(...scene.assets.astronaut.anchorOffset);
@@ -213,13 +230,19 @@ function AstronautEva({
     const segmentProgress = normalizedPhase - waypointIndex;
     const easedSegmentProgress = segmentProgress * segmentProgress * (3 - 2 * segmentProgress);
 
-    patrolPointARef.copy(createPatrolWaypoint(astronaut.orbitPhaseOffsets[waypointIndex], astronaut));
-    patrolPointBRef.copy(createPatrolWaypoint(astronaut.orbitPhaseOffsets[nextWaypointIndex], astronaut));
+    patrolPointARef.copy(
+      createPatrolWaypoint(astronaut.orbitPhaseOffsets[waypointIndex], astronaut),
+    );
+    patrolPointBRef.copy(
+      createPatrolWaypoint(astronaut.orbitPhaseOffsets[nextWaypointIndex], astronaut),
+    );
     patrolOffsetRef
       .lerpVectors(patrolPointARef, patrolPointBRef, easedSegmentProgress)
       .applyAxisAngle(spinAxisRef, patrolAngle * 0.22);
 
-    axisPatrolOffsetRef.copy(spinAxisRef).multiplyScalar(Math.sin(patrolAngle) * astronaut.orbitRadius * 0.08);
+    axisPatrolOffsetRef.copy(spinAxisRef).multiplyScalar(
+      Math.sin(patrolAngle) * astronaut.orbitRadius * 0.08,
+    );
 
     const driftX = Math.sin(elapsed * astronaut.driftSpeed[0]) * astronaut.driftAmplitude[0];
     const driftY = Math.sin(elapsed * astronaut.driftSpeed[1] + 0.9) * astronaut.driftAmplitude[1];
@@ -236,19 +259,27 @@ function AstronautEva({
     groupRef.current.position.y = MathUtils.damp(groupRef.current.position.y, targetY, 4.0, delta);
     groupRef.current.position.z = MathUtils.damp(groupRef.current.position.z, targetZ, 3.8, delta);
 
-    anchorPointARef.copy(createAnchorWaypoint(astronaut.orbitPhaseOffsets[waypointIndex], astronaut));
-    anchorPointBRef.copy(createAnchorWaypoint(astronaut.orbitPhaseOffsets[nextWaypointIndex], astronaut));
+    anchorPointARef.copy(
+      createAnchorWaypoint(astronaut.orbitPhaseOffsets[waypointIndex], astronaut),
+    );
+    anchorPointBRef.copy(
+      createAnchorWaypoint(astronaut.orbitPhaseOffsets[nextWaypointIndex], astronaut),
+    );
     anchorOffsetRef
       .lerpVectors(anchorPointARef, anchorPointBRef, easedSegmentProgress)
       .applyAxisAngle(spinAxisRef, patrolAngle * 0.18 + 0.05);
-    axisAnchorOffsetRef.copy(spinAxisRef).multiplyScalar(Math.sin(patrolAngle + 0.4) * astronaut.orbitRadius * 0.04);
+    axisAnchorOffsetRef.copy(spinAxisRef).multiplyScalar(
+      Math.sin(patrolAngle + 0.4) * astronaut.orbitRadius * 0.04,
+    );
 
     anchorRef.set(
       astronaut.anchorOffset[0] + anchorOffsetRef.x + axisAnchorOffsetRef.x,
       astronaut.anchorOffset[1] + anchorOffsetRef.y + axisAnchorOffsetRef.y,
       Math.max(
         astronaut.frontBias * 0.82,
-        astronaut.anchorOffset[2] + Math.abs(anchorOffsetRef.z) + Math.abs(axisAnchorOffsetRef.z) * 0.3,
+        astronaut.anchorOffset[2] +
+          Math.abs(anchorOffsetRef.z) +
+          Math.abs(axisAnchorOffsetRef.z) * 0.3,
       ),
     );
 
@@ -292,10 +323,7 @@ function AstronautEva({
     tetherVelocityRef.subVectors(astronautRef, previousAstronautPositionRef.current);
     previousAstronautPositionRef.current.copy(astronautRef);
 
-    tetherLateralAxisRef
-      .subVectors(astronautRef, anchorRef)
-      .cross(spinAxisRef)
-      .normalize();
+    tetherLateralAxisRef.subVectors(astronautRef, anchorRef).cross(spinAxisRef).normalize();
     if (tetherLateralAxisRef.lengthSq() < 1e-5) {
       tetherLateralAxisRef.crossVectors(TETHER_FALLBACK_AXIS, spinAxisRef).normalize();
       if (tetherLateralAxisRef.lengthSq() < 1e-5) {
@@ -435,7 +463,8 @@ function createPatrolWaypoint(
   return new Vector3(
     Math.cos(phaseOffset) * astronaut.orbitRadius * 0.82,
     Math.sin(phaseOffset) * astronaut.orbitHeight,
-    astronaut.orbitRadius * 0.18 + Math.abs(Math.cos(phaseOffset)) * astronaut.orbitRadius * 0.2,
+    astronaut.orbitRadius * 0.18 +
+      Math.abs(Math.cos(phaseOffset)) * astronaut.orbitRadius * 0.2,
   );
 }
 
@@ -446,7 +475,8 @@ function createAnchorWaypoint(
   return new Vector3(
     Math.cos(phaseOffset) * astronaut.orbitRadius * 0.34,
     Math.sin(phaseOffset) * astronaut.orbitHeight * 0.28,
-    astronaut.orbitRadius * 0.1 + Math.abs(Math.cos(phaseOffset)) * astronaut.orbitRadius * 0.08,
+    astronaut.orbitRadius * 0.1 +
+      Math.abs(Math.cos(phaseOffset)) * astronaut.orbitRadius * 0.08,
   );
 }
 
@@ -529,7 +559,10 @@ function createTetherDetailTexture(detailRepeat: number) {
     for (let x = 0; x < width; x += 1) {
       const stride = (y * width + x) * 4;
       const edgeBlend = x === 0 || x === width - 1 ? 10 : 0;
-      const value = Math.max(0, Math.min(255, (x >= 2 && x <= 5 ? band : shadow) + edgeBlend));
+      const value = Math.max(
+        0,
+        Math.min(255, (x >= 2 && x <= 5 ? band : shadow) + edgeBlend),
+      );
       data[stride] = value;
       data[stride + 1] = value;
       data[stride + 2] = value;
@@ -547,4 +580,3 @@ function createTetherDetailTexture(detailRepeat: number) {
   texture.needsUpdate = true;
   return texture;
 }
-
