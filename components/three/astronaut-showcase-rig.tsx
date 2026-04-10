@@ -111,7 +111,8 @@ type MaterialBindingSummary = {
   totalMeshes: number;
 };
 
-type MaterialLookdevProfileName = "darkSuit" | "visor" | "whiteArmor";
+type MaterialLookdevProfileName =
+  keyof AstronautShowcaseSceneConfig["model"]["materials"]["lookdevProfiles"];
 
 type MaterialLookdevSummaryEntry = {
   appliedMaterialNames: string[];
@@ -119,12 +120,24 @@ type MaterialLookdevSummaryEntry = {
   clearcoatRoughness: number;
   colorMultiply: string;
   convertToPhysical: boolean;
-  emissiveIntensity: number;
+  emissiveGain: number;
   envMapIntensity: number;
-  metalness: number;
   normalScale: number;
   profileName: MaterialLookdevProfileName;
-  roughness: number;
+};
+
+type MaterialSourceReferenceEntry =
+  AstronautShowcaseSceneConfig["model"]["materials"]["sourceReference"][string];
+
+type MaterialSourceSummaryEntry = {
+  convertToPhysical: boolean;
+  emissiveEnabled: boolean | null;
+  finalEmissiveIntensity: number | null;
+  finalEnvMapIntensity: number | null;
+  materialName: string;
+  profileName: MaterialLookdevProfileName | null;
+  sourceMetalness: number | null;
+  sourceRoughness: number | null;
 };
 
 type PortraitBindingSummary = {
@@ -183,6 +196,7 @@ export type PreparedAstronautAsset = {
   portraitFrameBindings: PortraitFrameBindings;
   materialBindingSummary: MaterialBindingSummary;
   materialLookdevSummary: MaterialLookdevSummaryEntry[];
+  materialSourceSummary: MaterialSourceSummaryEntry[];
   portraitBindingSummary: PortraitBindingSummary;
   portraitFocusBindings: readonly FocusNodeBinding[];
   portraitState: PreparedAstronautPortraitState;
@@ -453,6 +467,7 @@ function prepareAstronautAsset(
     portraitFrameBindings: portraitBindings.frameBindings,
     materialBindingSummary: materialPreparation.materialBindingSummary,
     materialLookdevSummary: materialPreparation.materialLookdevSummary,
+    materialSourceSummary: materialPreparation.materialSourceSummary,
     portraitBindingSummary: portraitBindings.summary,
     portraitFocusBindings: hasPortraitBindingBlockers
       ? []
@@ -516,9 +531,9 @@ function normalizeAstronautScene(
       return;
     }
 
-    mesh.castShadow = false;
+    mesh.castShadow = scene.rendering.shadows.enabled;
     mesh.frustumCulled = false;
-    mesh.receiveShadow = false;
+    mesh.receiveShadow = scene.rendering.shadows.enabled;
   });
 
   return clonedScene;
@@ -531,6 +546,7 @@ function mergeAstronautBindingAndTexturedMaterials(
 ): {
   materialBindingSummary: MaterialBindingSummary;
   materialLookdevSummary: MaterialLookdevSummaryEntry[];
+  materialSourceSummary: MaterialSourceSummaryEntry[];
 } {
   const bindingDiagnostics: MaterialSlotBindingDiagnostic[] = [];
   const meshDiagnostics: MaterialMeshDiagnostic[] = [];
@@ -538,6 +554,7 @@ function mergeAstronautBindingAndTexturedMaterials(
   const lookdevSummaryMap = createMaterialLookdevSummaryMap(
     materialsConfig.lookdevProfiles,
   );
+  const sourceSummaryMap = new Map<string, MaterialSourceSummaryEntry>();
   const texturedMaterialMap = new Map<string, Material>();
   const lookdevProfileMap = buildMaterialLookdevProfileMap(
     materialsConfig.lookdevProfiles,
@@ -587,7 +604,9 @@ function mergeAstronautBindingAndTexturedMaterials(
         (texturedMaterial ?? bindingMaterial).clone(),
         materialsConfig.textureAnisotropy,
         lookdevProfileMap,
+        materialsConfig.sourceReference,
         lookdevSummaryMap,
+        sourceSummaryMap,
       );
 
       if (!texturedMaterial) {
@@ -636,6 +655,9 @@ function mergeAstronautBindingAndTexturedMaterials(
       totalMeshes,
     },
     materialLookdevSummary: Array.from(lookdevSummaryMap.values()),
+    materialSourceSummary: Array.from(sourceSummaryMap.values()).sort((left, right) =>
+      left.materialName.localeCompare(right.materialName),
+    ),
   };
 }
 
@@ -656,12 +678,10 @@ function createMaterialLookdevSummaryMap(
           clearcoatRoughness: profile.clearcoatRoughness,
           colorMultiply: profile.colorMultiply,
           convertToPhysical: profile.convertToPhysical,
-          emissiveIntensity: profile.emissiveIntensity,
+          emissiveGain: profile.emissiveGain,
           envMapIntensity: profile.envMapIntensity,
-          metalness: profile.metalness,
           normalScale: profile.normalScale,
           profileName,
-          roughness: profile.roughness,
         },
       ];
     }),
@@ -692,28 +712,123 @@ function prepareResolvedMaterial(
   material: Material,
   anisotropy: number,
   lookdevProfileMap: ReadonlyMap<string, MaterialLookdevTarget>,
+  sourceReference: AstronautShowcaseSceneConfig["model"]["materials"]["sourceReference"],
   lookdevSummaryMap: Map<MaterialLookdevProfileName, MaterialLookdevSummaryEntry>,
+  sourceSummaryMap: Map<string, MaterialSourceSummaryEntry>,
 ) {
-  const preparedMaterial = applyMaterialLookdevProfile(
+  const lookdevTarget = material.name
+    ? lookdevProfileMap.get(material.name)
+    : undefined;
+  const sourceReferenceEntry = resolveMaterialSourceReference(
+    sourceReference,
+    material.name,
+  );
+  const sourcePreparedMaterial = applyMaterialSourceReference(
     material,
-    lookdevProfileMap,
+    sourceReferenceEntry,
+  );
+  const preparedMaterial = applyMaterialLookdevProfile(
+    sourcePreparedMaterial,
+    lookdevTarget,
     lookdevSummaryMap,
   ) as TextureBearingMaterial;
+
+  registerMaterialSourceSummary(
+    sourceSummaryMap,
+    preparedMaterial,
+    sourceReferenceEntry,
+    lookdevTarget,
+  );
 
   preparedMaterial.needsUpdate = true;
   applyTextureColorSpace(preparedMaterial, anisotropy);
   return preparedMaterial;
 }
 
+function resolveMaterialSourceReference(
+  sourceReference: AstronautShowcaseSceneConfig["model"]["materials"]["sourceReference"],
+  materialName?: string,
+) {
+  if (!materialName) {
+    return null;
+  }
+
+  const exactMatch = sourceReference[materialName];
+
+  if (exactMatch) {
+    return exactMatch;
+  }
+
+  const shortName = materialName.split(":").pop();
+
+  if (!shortName) {
+    return null;
+  }
+
+  return sourceReference[shortName] ?? null;
+}
+
+function applyMaterialSourceReference(
+  material: Material,
+  sourceReference: MaterialSourceReferenceEntry | null,
+) {
+  if (!sourceReference) {
+    return material;
+  }
+
+  const capableMaterial = material as LookdevCapableMaterial;
+
+  if (
+    capableMaterial.isMeshStandardMaterial ||
+    capableMaterial.isMeshPhysicalMaterial
+  ) {
+    capableMaterial.roughness = sourceReference.roughness;
+    capableMaterial.metalness = sourceReference.metalness;
+    capableMaterial.needsUpdate = true;
+  }
+
+  return material;
+}
+
+function registerMaterialSourceSummary(
+  sourceSummaryMap: Map<string, MaterialSourceSummaryEntry>,
+  material: Material,
+  sourceReference: MaterialSourceReferenceEntry | null,
+  lookdevTarget: MaterialLookdevTarget | undefined,
+) {
+  const materialName = material.name;
+
+  if (!materialName || sourceSummaryMap.has(materialName)) {
+    return;
+  }
+
+  const capableMaterial = material as LookdevCapableMaterial;
+  const finalEnvMapIntensity =
+    capableMaterial.isMeshStandardMaterial || capableMaterial.isMeshPhysicalMaterial
+      ? capableMaterial.envMapIntensity ?? null
+      : null;
+  const finalEmissiveIntensity =
+    typeof capableMaterial.emissiveIntensity === "number"
+      ? capableMaterial.emissiveIntensity
+      : null;
+
+  sourceSummaryMap.set(materialName, {
+    convertToPhysical: Boolean(capableMaterial.isMeshPhysicalMaterial),
+    emissiveEnabled: sourceReference?.emissiveEnabled ?? null,
+    finalEmissiveIntensity,
+    finalEnvMapIntensity,
+    materialName,
+    profileName: lookdevTarget?.profileName ?? null,
+    sourceMetalness: sourceReference?.metalness ?? null,
+    sourceRoughness: sourceReference?.roughness ?? null,
+  });
+}
+
 function applyMaterialLookdevProfile(
   material: Material,
-  lookdevProfileMap: ReadonlyMap<string, MaterialLookdevTarget>,
+  lookdevTarget: MaterialLookdevTarget | undefined,
   lookdevSummaryMap: Map<MaterialLookdevProfileName, MaterialLookdevSummaryEntry>,
 ) {
-  const lookdevTarget = material.name
-    ? lookdevProfileMap.get(material.name)
-    : undefined;
-
   if (!lookdevTarget) {
     return material;
   }
@@ -739,8 +854,6 @@ function applyMaterialLookdevProfile(
     capableMaterial.isMeshStandardMaterial ||
     capableMaterial.isMeshPhysicalMaterial
   ) {
-    capableMaterial.roughness = lookdevTarget.profile.roughness;
-    capableMaterial.metalness = lookdevTarget.profile.metalness;
     capableMaterial.envMapIntensity = lookdevTarget.profile.envMapIntensity;
   }
 
@@ -755,7 +868,14 @@ function applyMaterialLookdevProfile(
   }
 
   if (typeof capableMaterial.emissiveIntensity === "number") {
-    capableMaterial.emissiveIntensity = lookdevTarget.profile.emissiveIntensity;
+    if (materialHasMeaningfulEmissive(capableMaterial)) {
+      capableMaterial.emissiveIntensity = lookdevTarget.profile.emissiveGain;
+    } else {
+      capableMaterial.emissiveIntensity = 0;
+      if (capableMaterial.emissive) {
+        capableMaterial.emissive.setRGB(0, 0, 0);
+      }
+    }
   }
 
   if (capableMaterial.isMeshPhysicalMaterial) {
@@ -784,6 +904,14 @@ function ensureLookdevMaterialClass(material: Material, convertToPhysical: boole
   MeshStandardMaterial.prototype.copy.call(physicalMaterial, standardMaterial);
   physicalMaterial.name = material.name;
   return physicalMaterial;
+}
+
+function materialHasMeaningfulEmissive(material: LookdevCapableMaterial) {
+  return Boolean(
+    material.emissiveMap ||
+      (material.emissive &&
+        (material.emissive.r > 0 || material.emissive.g > 0 || material.emissive.b > 0)),
+  );
 }
 
 function bindPortraitSkeleton(

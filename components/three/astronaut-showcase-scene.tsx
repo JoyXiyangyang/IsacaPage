@@ -1,10 +1,41 @@
 "use client";
 
-import { useMemo, useRef, type MutableRefObject } from "react";
-import { Environment, Lightformer, Stars } from "@react-three/drei";
-import { Bloom, EffectComposer, SSAO, Vignette } from "@react-three/postprocessing";
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
+import { Environment, Lightformer, Stars, useTexture } from "@react-three/drei";
+import {
+  Bloom,
+  EffectComposer,
+  SSAO,
+  Vignette,
+  wrapEffect,
+} from "@react-three/postprocessing";
 import { useFrame, useThree } from "@react-three/fiber";
-import { MathUtils, Vector3 } from "three";
+import { BlendFunction, Effect } from "postprocessing";
+import {
+  AdditiveBlending,
+  ClampToEdgeWrapping,
+  Color,
+  DirectionalLight,
+  MathUtils,
+  NormalBlending,
+  Object3D,
+  SRGBColorSpace,
+  SpotLight,
+  Uniform,
+  Vector2,
+  Vector3,
+  type Mesh,
+  type MeshBasicMaterial,
+  type Texture,
+} from "three";
 
 import {
   AstronautShowcaseRig,
@@ -24,6 +55,85 @@ type AstronautShowcaseSceneProps = {
   scene: AstronautShowcaseSceneConfig;
 };
 
+const sketchfabViewerFragmentShader = /* glsl */ `
+  uniform vec2 distortionCoefficients;
+  uniform float distortionStrength;
+  uniform float veilFactor;
+  uniform float veilOpacity;
+  uniform float veilFalloff;
+  uniform vec3 veilTint;
+
+  vec2 distortUv(vec2 uv) {
+    vec2 centered = uv * 2.0 - 1.0;
+    float r2 = dot(centered, centered);
+    float radial = distortionCoefficients.x * r2 + distortionCoefficients.y * r2 * r2;
+    vec2 warped = centered * (1.0 + radial * distortionStrength);
+    return warped * 0.5 + 0.5;
+  }
+
+  void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+    vec2 distortedUv = clamp(distortUv(uv), vec2(0.001), vec2(0.999));
+    vec4 distortedColor = texture(inputBuffer, distortedUv);
+    float radius = length(uv * 2.0 - 1.0);
+    float veilMask = pow(max(0.0, 1.0 - radius), max(0.0001, veilFalloff));
+    float luminance = dot(distortedColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float veilAmount =
+      veilFactor *
+      veilOpacity *
+      (0.26 + veilMask * 0.74) *
+      (1.0 - clamp(luminance * 0.32, 0.0, 0.7));
+    vec3 veiledColor = distortedColor.rgb + veilTint * veilAmount;
+
+    outputColor = vec4(veiledColor, distortedColor.a);
+  }
+`;
+
+type AstronautSketchfabViewerEffectOptions = {
+  blendFunction?: BlendFunction;
+  distortionCoefficients?: [number, number];
+  distortionStrength?: number;
+  veilFactor?: number;
+  veilFalloff?: number;
+  veilOpacity?: number;
+  veilTint?: string;
+};
+
+class AstronautSketchfabViewerEffectImpl extends Effect {
+  constructor({
+    blendFunction = BlendFunction.NORMAL,
+    distortionCoefficients = [0.441, 0.156],
+    distortionStrength = 0.028,
+    veilFactor = 1,
+    veilFalloff = 0.42,
+    veilOpacity = 0.075,
+    veilTint = "#f6efff",
+  }: AstronautSketchfabViewerEffectOptions = {}) {
+    const uniforms = new Map<
+      string,
+      Uniform<number | Vector2 | Color>
+    >([
+      ["distortionCoefficients", new Uniform(new Vector2(...distortionCoefficients))],
+      ["distortionStrength", new Uniform(distortionStrength)],
+      ["veilFactor", new Uniform(veilFactor)],
+      ["veilFalloff", new Uniform(veilFalloff)],
+      ["veilOpacity", new Uniform(veilOpacity)],
+      ["veilTint", new Uniform(new Color(veilTint))],
+    ]);
+
+    super("AstronautSketchfabViewerEffect", sketchfabViewerFragmentShader, {
+      blendFunction,
+      uniforms,
+    });
+  }
+}
+
+const AstronautSketchfabViewerEffect = wrapEffect(
+  AstronautSketchfabViewerEffectImpl,
+  {
+    blendFunction: BlendFunction.NORMAL,
+  },
+);
+
 export function AstronautShowcaseScene({
   active,
   motion,
@@ -32,6 +142,10 @@ export function AstronautShowcaseScene({
   scene,
 }: AstronautShowcaseSceneProps) {
   const portraitTargetRef = useRef(preparedAsset.portraitState.portraitBaseTarget.clone());
+  const frontFillRef = useRef<DirectionalLight | null>(null);
+  const keySpotRef = useRef<SpotLight | null>(null);
+  const rimCoolRef = useRef<SpotLight | null>(null);
+  const lightTargetRef = useRef<Object3D | null>(null);
 
   return (
     <>
@@ -41,6 +155,19 @@ export function AstronautShowcaseScene({
         portraitTargetRef={portraitTargetRef}
         scene={scene}
       />
+      <AstronautShowcaseLightTargetRig
+        frontFillRef={frontFillRef}
+        keySpotRef={keySpotRef}
+        lightTargetRef={lightTargetRef}
+        portraitTargetRef={portraitTargetRef}
+        rimCoolRef={rimCoolRef}
+      />
+      <object3D ref={lightTargetRef} />
+      <AstronautShowcaseBackdropBoundary key={`${scene.sceneLabel}-backdrop`}>
+        <Suspense fallback={null}>
+          <AstronautShowcaseNebulaBackdrop active={active} scene={scene} />
+        </Suspense>
+      </AstronautShowcaseBackdropBoundary>
 
       <Environment
         background={false}
@@ -74,18 +201,25 @@ export function AstronautShowcaseScene({
         intensity={scene.lights.ambient.intensity}
       />
       <directionalLight
+        ref={frontFillRef}
         color={scene.lights.frontFill.color}
         intensity={scene.lights.frontFill.intensity}
         position={toVectorTuple(scene.lights.frontFill.position)}
       />
       <spotLight
         angle={scene.lights.keySpot.angle}
+        castShadow={scene.rendering.shadows.enabled}
         color={scene.lights.keySpot.color}
         decay={scene.lights.keySpot.decay}
         distance={scene.lights.keySpot.distance}
         intensity={scene.lights.keySpot.intensity}
         penumbra={scene.lights.keySpot.penumbra}
         position={toVectorTuple(scene.lights.keySpot.position)}
+        ref={keySpotRef}
+        shadow-bias={scene.rendering.shadows.bias}
+        shadow-mapSize-height={scene.rendering.shadows.mapSize}
+        shadow-mapSize-width={scene.rendering.shadows.mapSize}
+        shadow-normalBias={scene.rendering.shadows.normalBias}
       />
       <spotLight
         angle={scene.lights.rimWarm.angle}
@@ -98,12 +232,18 @@ export function AstronautShowcaseScene({
       />
       <spotLight
         angle={scene.lights.rimCool.angle}
+        castShadow={scene.rendering.shadows.enabled}
         color={scene.lights.rimCool.color}
         decay={scene.lights.rimCool.decay}
         distance={scene.lights.rimCool.distance}
         intensity={scene.lights.rimCool.intensity}
         penumbra={scene.lights.rimCool.penumbra}
         position={toVectorTuple(scene.lights.rimCool.position)}
+        ref={rimCoolRef}
+        shadow-bias={scene.rendering.shadows.bias}
+        shadow-mapSize-height={scene.rendering.shadows.mapSize}
+        shadow-mapSize-width={scene.rendering.shadows.mapSize}
+        shadow-normalBias={scene.rendering.shadows.normalBias}
       />
 
       <Stars
@@ -138,6 +278,18 @@ export function AstronautShowcaseScene({
             radius={scene.postprocessing.ssaoRadius}
             samples={scene.postprocessing.ssaoSamples}
           />
+          <AstronautSketchfabViewerEffect
+            distortionCoefficients={scene.rendering.distortion.coefficients}
+            distortionStrength={
+              scene.rendering.distortion.enabled
+                ? scene.rendering.distortion.strength
+                : 0
+            }
+            veilFactor={scene.rendering.veil.enabled ? scene.rendering.veil.factor : 0}
+            veilFalloff={scene.rendering.veil.falloff}
+            veilOpacity={scene.rendering.veil.opacity}
+            veilTint={scene.rendering.veil.tint}
+          />
           <Vignette
             darkness={scene.postprocessing.vignetteDarkness}
             eskil={false}
@@ -146,6 +298,143 @@ export function AstronautShowcaseScene({
         </EffectComposer>
       ) : null}
     </>
+  );
+}
+
+type AstronautShowcaseBackdropBoundaryProps = {
+  children: ReactNode;
+};
+
+type AstronautShowcaseBackdropBoundaryState = {
+  hasError: boolean;
+};
+
+class AstronautShowcaseBackdropBoundary extends Component<
+  AstronautShowcaseBackdropBoundaryProps,
+  AstronautShowcaseBackdropBoundaryState
+> {
+  override state: AstronautShowcaseBackdropBoundaryState = {
+    hasError: false,
+  };
+
+  static getDerivedStateFromError() {
+    return {
+      hasError: true,
+    };
+  }
+
+  override componentDidCatch(error: unknown) {
+    if (process.env.NODE_ENV === "production") {
+      return;
+    }
+
+    console.warn("Astronaut showcase backdrop failed to mount, falling back to haze-only background", {
+      error,
+    });
+  }
+
+  override render() {
+    if (this.state.hasError) {
+      return null;
+    }
+
+    return this.props.children;
+  }
+}
+
+function AstronautShowcaseNebulaBackdrop({
+  active,
+  scene,
+}: {
+  active: boolean;
+  scene: AstronautShowcaseSceneConfig;
+}) {
+  if (scene.background.texturedLayers.length === 0) {
+    return null;
+  }
+
+  return <AstronautShowcaseNebulaBackdropInner active={active} scene={scene} />;
+}
+
+function AstronautShowcaseNebulaBackdropInner({
+  active,
+  scene,
+}: {
+  active: boolean;
+  scene: AstronautShowcaseSceneConfig;
+}) {
+  const textures = useAstronautShowcaseBackgroundTextures(scene);
+  const layerRefs = useRef<Array<Mesh | null>>([]);
+  const materialRefs = useRef<Array<MeshBasicMaterial | null>>([]);
+
+  useFrame((state) => {
+    const elapsed = state.clock.elapsedTime;
+    const motionScale = active ? 1 : 0.35;
+
+    layerRefs.current.forEach((mesh, index) => {
+      if (!mesh) {
+        return;
+      }
+
+      const layer = scene.background.texturedLayers[index];
+      const pulse =
+        1 +
+        Math.sin(elapsed * (layer.speed * 0.84) + index * 0.64) *
+          layer.pulseAmplitude *
+          motionScale;
+
+      mesh.position.x =
+        layer.position[0] +
+        Math.sin(elapsed * layer.speed + index * 0.48) * layer.drift[0] * motionScale;
+      mesh.position.y =
+        layer.position[1] +
+        Math.cos(elapsed * (layer.speed * 0.76) + index * 0.52) *
+          layer.drift[1] *
+          motionScale;
+      mesh.position.z =
+        layer.position[2] +
+        Math.sin(elapsed * (layer.speed * 0.38) + index * 0.28) *
+          layer.drift[2] *
+          motionScale;
+      mesh.scale.set(layer.scale[0] * pulse, layer.scale[1] * pulse, layer.scale[2]);
+
+      const material = materialRefs.current[index];
+      if (material) {
+        material.opacity =
+          layer.opacity *
+          (0.988 + Math.sin(elapsed * (layer.speed * 0.9) + index * 0.42) * 0.018);
+      }
+    });
+  });
+
+  return (
+    <group>
+      {scene.background.texturedLayers.map((layer, index) => (
+        <mesh
+          key={layer.key}
+          frustumCulled={false}
+          position={toVectorTuple(layer.position)}
+          ref={(mesh) => {
+            layerRefs.current[index] = mesh;
+          }}
+          rotation={toVectorTuple(layer.rotation)}
+          scale={toVectorTuple(layer.scale)}
+        >
+          <planeGeometry args={[1, 1, 1, 1]} />
+          <meshBasicMaterial
+            ref={(material) => {
+              materialRefs.current[index] = material;
+            }}
+            blending={layer.blendMode === "additive" ? AdditiveBlending : NormalBlending}
+            color={layer.color}
+            depthWrite={false}
+            map={textures[index]}
+            opacity={layer.opacity}
+            transparent
+          />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
@@ -208,6 +497,56 @@ function AstronautShowcaseCameraRig({
   return null;
 }
 
+function AstronautShowcaseLightTargetRig({
+  frontFillRef,
+  keySpotRef,
+  lightTargetRef,
+  portraitTargetRef,
+  rimCoolRef,
+}: {
+  frontFillRef: MutableRefObject<DirectionalLight | null>;
+  keySpotRef: MutableRefObject<SpotLight | null>;
+  lightTargetRef: MutableRefObject<Object3D | null>;
+  portraitTargetRef: MutableRefObject<Vector3>;
+  rimCoolRef: MutableRefObject<SpotLight | null>;
+}) {
+  useEffect(() => {
+    const target = lightTargetRef.current;
+
+    if (!target) {
+      return;
+    }
+
+    if (frontFillRef.current) {
+      frontFillRef.current.target = target;
+    }
+
+    if (keySpotRef.current) {
+      keySpotRef.current.target = target;
+    }
+
+    if (rimCoolRef.current) {
+      rimCoolRef.current.target = target;
+    }
+  }, [frontFillRef, keySpotRef, lightTargetRef, rimCoolRef]);
+
+  useFrame(() => {
+    const target = lightTargetRef.current;
+
+    if (!target) {
+      return;
+    }
+
+    target.position.copy(portraitTargetRef.current);
+    target.updateMatrixWorld();
+    frontFillRef.current?.target.updateMatrixWorld();
+    keySpotRef.current?.target.updateMatrixWorld();
+    rimCoolRef.current?.target.updateMatrixWorld();
+  });
+
+  return null;
+}
+
 function toVectorTuple(vector: readonly [number, number, number]) {
   return [vector[0], vector[1], vector[2]] as [number, number, number];
 }
@@ -224,4 +563,22 @@ function toLightformerScale(
   }
 
   return [scale[0], scale[1], scale[2]] as [number, number, number];
+}
+
+function useAstronautShowcaseBackgroundTextures(scene: AstronautShowcaseSceneConfig) {
+  const textures = useTexture(
+    scene.background.texturedLayers.map((layer) => layer.textureUrl),
+  ) as Texture[];
+
+  return useMemo(() => {
+    textures.forEach((texture) => {
+      texture.colorSpace = SRGBColorSpace;
+      texture.wrapS = ClampToEdgeWrapping;
+      texture.wrapT = ClampToEdgeWrapping;
+      texture.anisotropy = Math.max(texture.anisotropy, 8);
+      texture.needsUpdate = true;
+    });
+
+    return textures;
+  }, [textures]);
 }

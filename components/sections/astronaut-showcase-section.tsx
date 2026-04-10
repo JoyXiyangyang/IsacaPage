@@ -109,15 +109,15 @@ export function AstronautShowcaseSection({
           aria-hidden
           className="absolute inset-0"
           style={{
-            background: `linear-gradient(90deg, ${scene.background.base} 0%, rgba(6, 5, 10, 0.9) 54%, rgba(2, 2, 4, 0.94) 100%)`,
+            background: `linear-gradient(90deg, ${scene.background.base} 0%, rgba(7, 6, 12, 0.78) 52%, rgba(2, 2, 4, 0.88) 100%)`,
           }}
         />
         <div
           aria-hidden
           className="absolute inset-0"
           style={{
-            background: `radial-gradient(72% 76% at 8% 74%, ${scene.background.hazeLeft} 0%, rgba(0, 0, 0, 0) 56%), radial-gradient(46% 42% at 22% 62%, ${scene.background.hazeLeft} 0%, rgba(0, 0, 0, 0) 58%), radial-gradient(56% 48% at 16% 86%, ${scene.background.halo} 0%, rgba(0, 0, 0, 0) 66%), radial-gradient(38% 30% at 60% 15%, ${scene.background.hazeTop} 0%, rgba(0, 0, 0, 0) 74%)`,
-            opacity: clamp(0.28 + revealProgress * 0.18 - exitProgress * 0.08, 0, 0.48),
+            background: `radial-gradient(96% 86% at 6% 72%, ${scene.background.hazeLeft} 0%, rgba(0, 0, 0, 0) 52%), radial-gradient(58% 46% at 18% 62%, ${scene.background.hazeLeft} 0%, rgba(0, 0, 0, 0) 58%), radial-gradient(64% 54% at 14% 88%, ${scene.background.halo} 0%, rgba(0, 0, 0, 0) 66%), radial-gradient(42% 32% at 60% 14%, ${scene.background.hazeTop} 0%, rgba(0, 0, 0, 0) 74%)`,
+            opacity: clamp(0.38 + revealProgress * 0.22 - exitProgress * 0.08, 0, 0.68),
           }}
         />
         <div
@@ -125,8 +125,8 @@ export function AstronautShowcaseSection({
           className="absolute inset-y-0 right-0 w-[40vw]"
           style={{
             background:
-              "linear-gradient(270deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.08) 46%, rgba(0, 0, 0, 0) 100%)",
-            opacity: 0.62,
+              "linear-gradient(270deg, rgba(0, 0, 0, 0.26) 0%, rgba(0, 0, 0, 0.04) 46%, rgba(0, 0, 0, 0) 100%)",
+            opacity: 0.42,
           }}
         />
 

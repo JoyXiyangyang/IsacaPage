@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { ACESFilmicToneMapping } from "three";
 
 import { AstronautShowcaseScene } from "@/components/three/astronaut-showcase-scene";
@@ -117,13 +117,23 @@ function AstronautShowcaseCanvasInner({
           return [
             summary.profileName,
             summary.appliedMaterialNames.join(","),
-            summary.roughness,
-            summary.metalness,
             summary.envMapIntensity,
             summary.normalScale,
             summary.colorMultiply,
             summary.clearcoat,
             summary.clearcoatRoughness,
+            summary.convertToPhysical ? "physical" : "native",
+          ].join(":");
+        })
+        .join("|"),
+      preparedAsset.materialSourceSummary
+        .map((summary) => {
+          return [
+            summary.materialName,
+            summary.sourceRoughness ?? "null",
+            summary.sourceMetalness ?? "null",
+            summary.profileName ?? "null",
+            summary.finalEnvMapIntensity ?? "null",
             summary.convertToPhysical ? "physical" : "native",
           ].join(":");
         })
@@ -155,6 +165,7 @@ function AstronautShowcaseCanvasInner({
       totalMeshes: preparedAsset.materialBindingSummary.totalMeshes,
     });
     console.info("Astronaut material lookdev summary", preparedAsset.materialLookdevSummary);
+    console.info("Astronaut material source summary", preparedAsset.materialSourceSummary);
     console.info("Astronaut portrait binding summary", {
       autoFitDistance: preparedAsset.portraitState.autoFitDistance,
       missingFocusNodes: preparedAsset.portraitBindingSummary.missingFocusNodes,
@@ -223,15 +234,14 @@ function AstronautShowcaseCanvasInner({
         antialias: active,
         powerPreference: "high-performance",
       }}
-      onCreated={({ camera, gl, size }) => {
+      shadows={scene.rendering.shadows.enabled}
+      onCreated={({ camera, size }) => {
         const initialPosition = getCameraPositionForTarget(
           preparedAsset.portraitState,
           scene,
           Math.max(size.width / Math.max(size.height, 1), 0.1),
         );
 
-        gl.toneMapping = ACESFilmicToneMapping;
-        gl.toneMappingExposure = scene.rendering.toneMappingExposure;
         camera.position.set(...initialPosition);
         camera.lookAt(preparedAsset.portraitState.portraitBaseTarget);
       }}
@@ -240,6 +250,7 @@ function AstronautShowcaseCanvasInner({
         debounce: 220,
       }}
     >
+      <AstronautShowcaseRendererSettings scene={scene} />
       <AstronautShowcaseScene
         active={active}
         motion={motion}
@@ -249,6 +260,63 @@ function AstronautShowcaseCanvasInner({
       />
     </Canvas>
   );
+}
+
+function AstronautShowcaseRendererSettings({
+  scene,
+}: {
+  scene: AstronautShowcaseSceneConfig;
+}) {
+  const { gl } = useThree();
+  const loggedSummaryRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const previousToneMapping = gl.toneMapping;
+    const previousToneMappingExposure = gl.toneMappingExposure;
+
+    gl.toneMapping = ACESFilmicToneMapping;
+    gl.toneMappingExposure = scene.rendering.toneMappingExposure;
+
+    return () => {
+      gl.toneMapping = previousToneMapping;
+      gl.toneMappingExposure = previousToneMappingExposure;
+    };
+  }, [gl, scene.rendering.toneMappingExposure]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") {
+      return;
+    }
+
+    const summaryKey = [
+      gl.toneMapping,
+      gl.toneMappingExposure,
+      scene.environment.intensity,
+      scene.rendering.veil.enabled ? "veil" : "noveil",
+      scene.rendering.distortion.enabled ? "distortion" : "nodistortion",
+    ].join("::");
+
+    if (loggedSummaryRef.current === summaryKey) {
+      return;
+    }
+
+    loggedSummaryRef.current = summaryKey;
+
+    console.info("Astronaut renderer summary", {
+      distortionEnabled: scene.rendering.distortion.enabled,
+      environmentIntensity: scene.environment.intensity,
+      toneMapping: gl.toneMapping,
+      toneMappingExposure: gl.toneMappingExposure,
+      veilEnabled: scene.rendering.veil.enabled,
+    });
+  }, [
+    gl,
+    scene.environment.intensity,
+    scene.rendering.distortion.enabled,
+    scene.rendering.veil.enabled,
+  ]);
+
+  return null;
 }
 
 function getCameraPositionForTarget(

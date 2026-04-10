@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" fill="none">
+  <defs>
+    <filter id="blur-xxl" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="132" />
+    </filter>
+    <filter id="blur-xl" x="-38%" y="-38%" width="176%" height="176%">
+      <feGaussianBlur stdDeviation="96" />
+    </filter>
+    <radialGradient id="violet-core" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(700 566) rotate(18) scale(742 562)">
+      <stop offset="0" stop-color="#4f1767" stop-opacity="0.88" />
+      <stop offset="0.34" stop-color="#5a2f88" stop-opacity="0.66" />
+      <stop offset="0.7" stop-color="#1f244d" stop-opacity="0.24" />
+      <stop offset="1" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="teal-body" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1116 512) rotate(-12) scale(786 556)">
+      <stop offset="0" stop-color="#1f6d68" stop-opacity="0.54" />
+      <stop offset="0.48" stop-color="#19444f" stop-opacity="0.28" />
+      <stop offset="1" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="indigo-top" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(842 210) rotate(10) scale(612 286)">
+      <stop offset="0" stop-color="#5664b2" stop-opacity="0.42" />
+      <stop offset="0.54" stop-color="#31426d" stop-opacity="0.2" />
+      <stop offset="1" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="rose-cloud" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(560 420) rotate(-34) scale(392 316)">
+      <stop offset="0" stop-color="#9f3d86" stop-opacity="0.46" />
+      <stop offset="0.56" stop-color="#5e244f" stop-opacity="0.2" />
+      <stop offset="1" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="deep-pocket" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(910 690) rotate(-8) scale(520 320)">
+      <stop offset="0" stop-color="#130f22" stop-opacity="0.44" />
+      <stop offset="1" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <g filter="url(#blur-xxl)">
+    <ellipse cx="694" cy="574" rx="760" ry="580" fill="url(#violet-core)" />
+    <ellipse cx="1126" cy="514" rx="810" ry="564" fill="url(#teal-body)" />
+  </g>
+
+  <g filter="url(#blur-xl)">
+    <ellipse cx="836" cy="204" rx="608" ry="290" fill="url(#indigo-top)" />
+    <ellipse cx="560" cy="426" rx="404" ry="320" fill="url(#rose-cloud)" />
+    <ellipse cx="914" cy="702" rx="534" ry="328" fill="url(#deep-pocket)" />
+    <path d="M330 650C456 514 670 466 844 530C958 572 1054 710 1024 846C990 996 726 1036 530 948C322 854 218 754 330 650Z" fill="#34184b" fill-opacity="0.18" />
+  </g>
+</svg>
