@@ -75,13 +75,10 @@ const sketchfabViewerFragmentShader = /* glsl */ `
     vec2 distortedUv = clamp(distortUv(uv), vec2(0.001), vec2(0.999));
     vec4 distortedColor = texture(inputBuffer, distortedUv);
     float radius = length(uv * 2.0 - 1.0);
-    float veilMask = pow(max(0.0, 1.0 - radius), max(0.0001, veilFalloff));
+    float centerMask = pow(max(0.0, 1.0 - radius), max(0.0001, veilFalloff));
     float luminance = dot(distortedColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-    float veilAmount =
-      veilFactor *
-      veilOpacity *
-      (0.26 + veilMask * 0.74) *
-      (1.0 - clamp(luminance * 0.32, 0.0, 0.7));
+    float highlightMask = smoothstep(0.52, 1.0, luminance);
+    float veilAmount = veilFactor * veilOpacity * centerMask * highlightMask;
     vec3 veiledColor = distortedColor.rgb + veilTint * veilAmount;
 
     outputColor = vec4(veiledColor, distortedColor.a);
@@ -102,11 +99,11 @@ class AstronautSketchfabViewerEffectImpl extends Effect {
   constructor({
     blendFunction = BlendFunction.NORMAL,
     distortionCoefficients = [0.441, 0.156],
-    distortionStrength = 0.028,
-    veilFactor = 1,
-    veilFalloff = 0.42,
-    veilOpacity = 0.075,
-    veilTint = "#f6efff",
+    distortionStrength = 0.01,
+    veilFactor = 0.12,
+    veilFalloff = 0.68,
+    veilOpacity = 0.015,
+    veilTint = "#f4efff",
   }: AstronautSketchfabViewerEffectOptions = {}) {
     const uniforms = new Map<
       string,
@@ -274,7 +271,7 @@ export function AstronautShowcaseScene({
           />
           <SSAO
             intensity={scene.postprocessing.ssaoIntensity}
-            luminanceInfluence={0.16}
+            luminanceInfluence={0.08}
             radius={scene.postprocessing.ssaoRadius}
             samples={scene.postprocessing.ssaoSamples}
           />

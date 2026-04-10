@@ -883,8 +883,49 @@ function applyMaterialLookdevProfile(
     capableMaterial.clearcoatRoughness = lookdevTarget.profile.clearcoatRoughness;
   }
 
+  applyMaterialResponseTuning(capableMaterial, lookdevTarget);
   capableMaterial.needsUpdate = true;
   return lookdevMaterial;
+}
+
+function applyMaterialResponseTuning(
+  material: LookdevCapableMaterial,
+  lookdevTarget: MaterialLookdevTarget,
+) {
+  if (
+    material.isMeshStandardMaterial ||
+    material.isMeshPhysicalMaterial
+  ) {
+    material.envMapIntensity = lookdevTarget.profile.envMapIntensity;
+  }
+
+  if (material.isMeshPhysicalMaterial) {
+    material.clearcoat = lookdevTarget.profile.clearcoat;
+    material.clearcoatRoughness = lookdevTarget.profile.clearcoatRoughness;
+  }
+
+  switch (lookdevTarget.profileName) {
+    case "visor":
+      if (typeof material.roughness === "number") {
+        material.roughness = Math.max(material.roughness, 0.08);
+      }
+      break;
+    case "whiteShellMetallic":
+      if (typeof material.roughness === "number") {
+        material.roughness = Math.min(1, material.roughness + 0.04);
+      }
+      if (typeof material.metalness === "number") {
+        material.metalness *= 0.85;
+      }
+      break;
+    case "darkHard":
+      if (typeof material.roughness === "number") {
+        material.roughness = Math.min(1, material.roughness + 0.03);
+      }
+      break;
+    default:
+      break;
+  }
 }
 
 function ensureLookdevMaterialClass(material: Material, convertToPhysical: boolean) {

@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { ACESFilmicToneMapping } from "three";
+import { ACESFilmicToneMapping, NoToneMapping } from "three";
 
 import { AstronautShowcaseScene } from "@/components/three/astronaut-showcase-scene";
 import {
@@ -274,14 +274,17 @@ function AstronautShowcaseRendererSettings({
     const previousToneMapping = gl.toneMapping;
     const previousToneMappingExposure = gl.toneMappingExposure;
 
-    gl.toneMapping = ACESFilmicToneMapping;
+    gl.toneMapping =
+      scene.rendering.toneMappingMode === "aces"
+        ? ACESFilmicToneMapping
+        : NoToneMapping;
     gl.toneMappingExposure = scene.rendering.toneMappingExposure;
 
     return () => {
       gl.toneMapping = previousToneMapping;
       gl.toneMappingExposure = previousToneMappingExposure;
     };
-  }, [gl, scene.rendering.toneMappingExposure]);
+  }, [gl, scene.rendering.toneMappingExposure, scene.rendering.toneMappingMode]);
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production") {
@@ -289,9 +292,18 @@ function AstronautShowcaseRendererSettings({
     }
 
     const summaryKey = [
+      scene.rendering.toneMappingMode,
       gl.toneMapping,
       gl.toneMappingExposure,
       scene.environment.intensity,
+      scene.postprocessing.bloomIntensity,
+      scene.postprocessing.bloomLuminanceThreshold,
+      scene.postprocessing.ssaoIntensity,
+      scene.postprocessing.ssaoRadius,
+      scene.lights.frontFill.intensity,
+      scene.lights.keySpot.intensity,
+      scene.lights.rimCool.intensity,
+      scene.lights.rimWarm.intensity,
       scene.rendering.veil.enabled ? "veil" : "noveil",
       scene.rendering.distortion.enabled ? "distortion" : "nodistortion",
     ].join("::");
@@ -303,16 +315,34 @@ function AstronautShowcaseRendererSettings({
     loggedSummaryRef.current = summaryKey;
 
     console.info("Astronaut renderer summary", {
+      bloomIntensity: scene.postprocessing.bloomIntensity,
+      bloomLuminanceThreshold: scene.postprocessing.bloomLuminanceThreshold,
       distortionEnabled: scene.rendering.distortion.enabled,
       environmentIntensity: scene.environment.intensity,
+      frontFillIntensity: scene.lights.frontFill.intensity,
+      keySpotIntensity: scene.lights.keySpot.intensity,
+      rimCoolIntensity: scene.lights.rimCool.intensity,
+      rimWarmIntensity: scene.lights.rimWarm.intensity,
+      ssaoIntensity: scene.postprocessing.ssaoIntensity,
+      ssaoRadius: scene.postprocessing.ssaoRadius,
       toneMapping: gl.toneMapping,
       toneMappingExposure: gl.toneMappingExposure,
+      toneMappingMode: scene.rendering.toneMappingMode,
       veilEnabled: scene.rendering.veil.enabled,
     });
   }, [
     gl,
     scene.environment.intensity,
+    scene.lights.frontFill.intensity,
+    scene.lights.keySpot.intensity,
+    scene.lights.rimCool.intensity,
+    scene.lights.rimWarm.intensity,
+    scene.postprocessing.bloomIntensity,
+    scene.postprocessing.bloomLuminanceThreshold,
+    scene.postprocessing.ssaoIntensity,
+    scene.postprocessing.ssaoRadius,
     scene.rendering.distortion.enabled,
+    scene.rendering.toneMappingMode,
     scene.rendering.veil.enabled,
   ]);
 
