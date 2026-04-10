@@ -141,6 +141,8 @@ export function AstronautShowcaseScene({
   const portraitTargetRef = useRef(preparedAsset.portraitState.portraitBaseTarget.clone());
   const frontFillRef = useRef<DirectionalLight | null>(null);
   const keySpotRef = useRef<SpotLight | null>(null);
+  const topBackKickerRef = useRef<SpotLight | null>(null);
+  const rimWarmRef = useRef<SpotLight | null>(null);
   const rimCoolRef = useRef<SpotLight | null>(null);
   const lightTargetRef = useRef<Object3D | null>(null);
 
@@ -157,6 +159,8 @@ export function AstronautShowcaseScene({
         keySpotRef={keySpotRef}
         lightTargetRef={lightTargetRef}
         portraitTargetRef={portraitTargetRef}
+        topBackKickerRef={topBackKickerRef}
+        rimWarmRef={rimWarmRef}
         rimCoolRef={rimCoolRef}
       />
       <object3D ref={lightTargetRef} />
@@ -226,6 +230,17 @@ export function AstronautShowcaseScene({
         intensity={scene.lights.rimWarm.intensity}
         penumbra={scene.lights.rimWarm.penumbra}
         position={toVectorTuple(scene.lights.rimWarm.position)}
+        ref={rimWarmRef}
+      />
+      <spotLight
+        angle={scene.lights.topBackKicker.angle}
+        color={scene.lights.topBackKicker.color}
+        decay={scene.lights.topBackKicker.decay}
+        distance={scene.lights.topBackKicker.distance}
+        intensity={scene.lights.topBackKicker.intensity}
+        penumbra={scene.lights.topBackKicker.penumbra}
+        position={toVectorTuple(scene.lights.topBackKicker.position)}
+        ref={topBackKickerRef}
       />
       <spotLight
         angle={scene.lights.rimCool.angle}
@@ -499,12 +514,16 @@ function AstronautShowcaseLightTargetRig({
   keySpotRef,
   lightTargetRef,
   portraitTargetRef,
+  topBackKickerRef,
+  rimWarmRef,
   rimCoolRef,
 }: {
   frontFillRef: MutableRefObject<DirectionalLight | null>;
   keySpotRef: MutableRefObject<SpotLight | null>;
   lightTargetRef: MutableRefObject<Object3D | null>;
   portraitTargetRef: MutableRefObject<Vector3>;
+  topBackKickerRef: MutableRefObject<SpotLight | null>;
+  rimWarmRef: MutableRefObject<SpotLight | null>;
   rimCoolRef: MutableRefObject<SpotLight | null>;
 }) {
   useEffect(() => {
@@ -522,10 +541,25 @@ function AstronautShowcaseLightTargetRig({
       keySpotRef.current.target = target;
     }
 
+    if (topBackKickerRef.current) {
+      topBackKickerRef.current.target = target;
+    }
+
+    if (rimWarmRef.current) {
+      rimWarmRef.current.target = target;
+    }
+
     if (rimCoolRef.current) {
       rimCoolRef.current.target = target;
     }
-  }, [frontFillRef, keySpotRef, lightTargetRef, rimCoolRef]);
+  }, [
+    frontFillRef,
+    keySpotRef,
+    lightTargetRef,
+    topBackKickerRef,
+    rimWarmRef,
+    rimCoolRef,
+  ]);
 
   useFrame(() => {
     const target = lightTargetRef.current;
@@ -538,6 +572,8 @@ function AstronautShowcaseLightTargetRig({
     target.updateMatrixWorld();
     frontFillRef.current?.target.updateMatrixWorld();
     keySpotRef.current?.target.updateMatrixWorld();
+    topBackKickerRef.current?.target.updateMatrixWorld();
+    rimWarmRef.current?.target.updateMatrixWorld();
     rimCoolRef.current?.target.updateMatrixWorld();
   });
 

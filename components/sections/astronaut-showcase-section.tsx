@@ -125,8 +125,8 @@ export function AstronautShowcaseSection({
           className="absolute inset-y-0 right-0 w-[40vw]"
           style={{
             background:
-              "linear-gradient(270deg, rgba(0, 0, 0, 0.26) 0%, rgba(0, 0, 0, 0.04) 46%, rgba(0, 0, 0, 0) 100%)",
-            opacity: 0.42,
+              "linear-gradient(270deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.02) 42%, rgba(0, 0, 0, 0) 100%)",
+            opacity: 0.14,
           }}
         />
 
@@ -146,6 +146,15 @@ export function AstronautShowcaseSection({
             />
           </div>
         ) : null}
+
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-[42vw]"
+          style={{
+            background: `radial-gradient(58% 46% at 88% 28%, ${scene.background.hazeRight} 0%, rgba(0, 0, 0, 0) 60%), radial-gradient(36% 30% at 84% 62%, ${scene.background.halo} 0%, rgba(0, 0, 0, 0) 72%), linear-gradient(270deg, rgba(214, 228, 255, 0.06) 0%, rgba(214, 228, 255, 0.02) 22%, rgba(0, 0, 0, 0) 56%)`,
+            opacity: clamp(0.12 + textReveal * 0.16 - exitProgress * 0.06, 0, 0.26),
+          }}
+        />
 
         <header
           className="absolute right-[clamp(1.5rem,5vw,4.8rem)] top-[clamp(1.6rem,6vh,3.5rem)] z-20 max-w-[min(22rem,27vw)] text-right will-change-transform"

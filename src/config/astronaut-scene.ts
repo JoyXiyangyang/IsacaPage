@@ -108,6 +108,7 @@ export type AstronautShowcaseSceneConfig = {
     base: string;
     halo: string;
     hazeLeft: string;
+    hazeRight: string;
     hazeTop: string;
     starCount: number;
     starDepth: number;
@@ -149,6 +150,7 @@ export type AstronautShowcaseSceneConfig = {
     frontFill: AstronautShowcaseDirectionalLightConfig;
     keySpot: AstronautShowcaseSpotLightConfig;
     practical: readonly AstronautShowcasePracticalLightConfig[];
+    topBackKicker: AstronautShowcaseSpotLightConfig;
     rimWarm: AstronautShowcaseSpotLightConfig;
     rimCool: AstronautShowcaseSpotLightConfig;
   };
@@ -278,6 +280,7 @@ export const astronautSceneConfig = {
   background: {
     base: "#030205",
     hazeLeft: "rgba(194, 184, 224, 0.44)",
+    hazeRight: "rgba(214, 228, 255, 0.18)",
     halo: "rgba(241, 236, 255, 0.18)",
     hazeTop: "rgba(255, 186, 226, 0.2)",
     starTint: "#eff2ff",
@@ -353,12 +356,12 @@ export const astronautSceneConfig = {
     revealScale: 0.992,
   },
   environment: {
-    intensity: 0.82,
+    intensity: 1.12,
     lightformers: [
       {
         color: "#fff8ff",
         form: "rect",
-        intensity: 0.24,
+        intensity: 0.52,
         position: [-3.4, 2.42, -4.7],
         rotation: [0, 0.86, 0],
         scale: [8.6, 9.8],
@@ -366,7 +369,7 @@ export const astronautSceneConfig = {
       {
         color: "#8cecff",
         form: "rect",
-        intensity: 0.16,
+        intensity: 0.22,
         position: [-2.36, 1.28, 3.38],
         rotation: [0, 0.54, 0],
         scale: [6.8, 5.8],
@@ -374,7 +377,7 @@ export const astronautSceneConfig = {
       {
         color: "#ff81be",
         form: "rect",
-        intensity: 0.03,
+        intensity: 0.05,
         position: [3.64, 2.18, -3.82],
         rotation: [0, -0.88, 0],
         scale: [8.2, 8.8],
@@ -382,7 +385,7 @@ export const astronautSceneConfig = {
       {
         color: "#ffffff",
         form: "ring",
-        intensity: 0.08,
+        intensity: 0.52,
         position: [-0.06, 4.78, -1.58],
         rotation: [1.5708, 0, 0],
         scale: 3.8,
@@ -390,7 +393,7 @@ export const astronautSceneConfig = {
       {
         color: "#e6f1ff",
         form: "rect",
-        intensity: 0.04,
+        intensity: 0.08,
         position: [0.16, -0.44, 2.86],
         rotation: [0, 3.1416, 0],
         scale: [4.4, 3.1],
@@ -406,74 +409,83 @@ export const astronautSceneConfig = {
     },
     frontFill: {
       color: rgbToHex(astronautSourceViewer.lights.whiteFill.color),
-      intensity: 1.75,
+      intensity: 1.35,
       position: astronautSourceViewer.lights.whiteFill.position,
     },
     keySpot: {
-      angle: 0.92,
+      angle: 1.08,
       color: rgbToHex(astronautSourceViewer.lights.warmKey.color),
       decay: 1.8,
       distance: 11.2,
       intensity: astronautSourceViewer.lights.warmKey.intensity,
-      penumbra: 0.96,
+      penumbra: 0.97,
       position: astronautSourceViewer.lights.warmKey.position,
     },
     practical: [
       {
         color: "#bff7ff",
         decay: 2,
-        distance: 1.6,
-        intensity: 0.3,
+        distance: 1.8,
+        intensity: 0.42,
         nodeName: "mixamorig:Head_06",
         offset: [0.92, 0.42, 0.2],
       },
       {
         color: "#bff7ff",
         decay: 2,
-        distance: 1.6,
-        intensity: 0.3,
+        distance: 1.8,
+        intensity: 0.42,
         nodeName: "mixamorig:Head_06",
         offset: [-0.92, 0.42, 0.2],
       },
       {
         color: "#d9ffff",
         decay: 2,
-        distance: 1.25,
-        intensity: 0.24,
+        distance: 1.45,
+        intensity: 0.36,
         nodeName: "mixamorig:Spine2_02",
         offset: [0.62, -0.72, 0.42],
       },
       {
         color: "#c8f8ff",
         decay: 2,
-        distance: 1.9,
-        intensity: 0.38,
+        distance: 2.1,
+        intensity: 0.58,
         nodeName: "mixamorig:LeftForeArm_09",
         offset: [0.38, -0.28, 0.32],
       },
     ],
-    rimWarm: {
-      angle: 0.78,
-      color: "#ffd3c6",
+    topBackKicker: {
+      angle: 0.68,
+      color: "#fff7ff",
       decay: 1.8,
-      distance: 9.8,
-      intensity: 0.55,
-      penumbra: 0.94,
-      position: [1.35, 3.1, -1.45],
+      distance: 11.5,
+      intensity: 2.6,
+      penumbra: 0.92,
+      position: [0.2, 4.9, -2.6],
+    },
+    rimWarm: {
+      angle: 0.72,
+  color: "#ff7a5c",
+  decay: 1.8,
+  distance: 11.5,
+  intensity: 4.5,
+  penumbra: 0.85,
+  position: [1.9, 2.5, -0.4],
     },
     rimCool: {
-      angle: 0.88,
+      angle: 1.00,
       color: rgbToHex(astronautSourceViewer.lights.coolRim.color),
       decay: 1.8,
-      distance: 10.2,
+      distance: 10.4,
       intensity: 8.2,
-      penumbra: 0.96,
+      penumbra: 0.97,
       position: astronautSourceViewer.lights.coolRim.position,
     },
   },
   postprocessing: {
-    bloomIntensity: 0.78,
-    bloomLuminanceThreshold: 0.72,
+    bloomIntensity: 0.95,
+    bloomLuminanceThreshold: 0.62,
     bloomRadius: 0.12,
     ssaoIntensity: 0.2,
     ssaoRadius: 0.028,
@@ -603,12 +615,12 @@ export const astronautSceneConfig = {
       lookdevProfiles: {
         visor: {
           materialNames: ["model1:model:visera_shader"],
-          envMapIntensity: 1.05,
+          envMapIntensity: 1.35,
           normalScale: 1,
           colorMultiply: "#ffffff",
           emissiveGain: 0,
-          clearcoat: 0.12,
-          clearcoatRoughness: 0.24,
+          clearcoat: 0.22,
+          clearcoatRoughness: 0.12,
           convertToPhysical: true,
         },
         whiteShellMetallic: {
@@ -620,12 +632,12 @@ export const astronautSceneConfig = {
             "model1:model:placa_piernas_shader",
             "model1:model:mochila_shader",
           ],
-          envMapIntensity: 0.28,
+          envMapIntensity: 0.72,
           normalScale: 1,
           colorMultiply: "#ffffff",
           emissiveGain: 0,
-          clearcoat: 0.02,
-          clearcoatRoughness: 0.86,
+          clearcoat: 0,
+          clearcoatRoughness: 1,
           convertToPhysical: true,
         },
         whiteTrimDielectric: {
