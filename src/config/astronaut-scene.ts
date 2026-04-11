@@ -57,6 +57,15 @@ type AstronautShowcaseBackgroundTextureLayerConfig = {
   textureUrl: string;
 };
 
+type AstronautShowcaseMaterialBackdropConfig = {
+  textureUrl: string;
+  tint: string;
+  opacity: number;
+  depthOffset: number;
+  anchorOffset: Vec3;
+  overscan: Vec2;
+};
+
 export type AstronautShowcaseMaterialLookdevProfileConfig = {
   clearcoat: number;
   clearcoatRoughness: number;
@@ -110,6 +119,7 @@ export type AstronautShowcaseSceneConfig = {
     hazeLeft: string;
     hazeRight: string;
     hazeTop: string;
+    materialBackdrop: AstronautShowcaseMaterialBackdropConfig;
     starCount: number;
     starDepth: number;
     starRadius: number;
@@ -193,6 +203,21 @@ export type AstronautShowcaseSceneConfig = {
       startTime: number;
       stripTranslationNodes: readonly string[];
       timeScale: number;
+    };
+    interactionNodes: {
+      head: string;
+      neck: string;
+      spine: string;
+      spine1: string;
+      spine2: string;
+      leftShoulder: string;
+      rightShoulder: string;
+      leftArm: string;
+      rightArm: string;
+      leftForeArm: string;
+      rightForeArm: string;
+      leftHand: string;
+      rightHand: string;
     };
     credit: AstronautShowcaseAssetCredit;
     materials: {
@@ -283,51 +308,19 @@ export const astronautSceneConfig = {
     hazeRight: "rgba(214, 228, 255, 0.18)",
     halo: "rgba(241, 236, 255, 0.18)",
     hazeTop: "rgba(255, 186, 226, 0.2)",
+    materialBackdrop: {
+      textureUrl: "/models/sence/NightSkyHDRI008_2K_TONEMAPPED.jpg",
+      tint: "#ffffff",
+      opacity: 0.96,
+      depthOffset: 5.8,
+      anchorOffset: [-0.18, 0.18, 0],
+      overscan: [1.16, 1.12],
+    },
     starTint: "#eff2ff",
     starCount: 1180,
     starDepth: 30,
     starRadius: 46,
-    texturedLayers: [
-      {
-        key: "nebula-left-main",
-        textureUrl: "/textures/astronaut/space/nebula-soft-main.svg",
-        color: "#f7f1ff",
-        opacity: 0.22,
-        position: [-6.1, -0.2, -16.6],
-        rotation: [0.02, 0.24, -0.08],
-        scale: [17.8, 13.2, 1],
-        drift: [0.12, 0.08, 0],
-        pulseAmplitude: 0.006,
-        speed: 0.016,
-        blendMode: "normal",
-      },
-      {
-        key: "nebula-left-haze",
-        textureUrl: "/textures/astronaut/space/nebula-soft-haze.svg",
-        color: "#f4d8eb",
-        opacity: 0.12,
-        position: [-2.3, 0.9, -15],
-        rotation: [0.01, -0.1, -0.04],
-        scale: [13.2, 9.6, 1],
-        drift: [0.08, 0.06, 0],
-        pulseAmplitude: 0.004,
-        speed: 0.014,
-        blendMode: "normal",
-      },
-      {
-        key: "portrait-halo",
-        textureUrl: "/textures/astronaut/space/nebula-soft-haze.svg",
-        color: "#fff8fd",
-        opacity: 0.22,
-        position: [-0.32, 2.28, -5],
-        rotation: [0.02, 0.08, 0],
-        scale: [4.4, 4.8, 1],
-        drift: [0.04, 0.04, 0],
-        pulseAmplitude: 0.01,
-        speed: 0.024,
-        blendMode: "additive",
-      },
-    ],
+    texturedLayers: [],
   },
   camera: {
     distanceBias: 0,
@@ -527,6 +520,21 @@ export const astronautSceneConfig = {
         "mixamorig:Spine2_02",
       ],
       timeScale: 1,
+    },
+    interactionNodes: {
+      head: "mixamorig:Head_06",
+      neck: "mixamorig:Neck_05",
+      spine: "mixamorig:Spine_04",
+      spine1: "mixamorig:Spine1_03",
+      spine2: "mixamorig:Spine2_02",
+      leftShoulder: "mixamorig:LeftShoulder_08",
+      rightShoulder: "mixamorig:RightShoulder_031",
+      leftArm: "mixamorig:LeftArm_010",
+      rightArm: "mixamorig:RightArm_034",
+      leftForeArm: "mixamorig:LeftForeArm_09",
+      rightForeArm: "mixamorig:RightForeArm_033",
+      leftHand: "mixamorig:LeftHand_012",
+      rightHand: "mixamorig:RightHand_036",
     },
     credit: {
       name: "horror game Astronaut",

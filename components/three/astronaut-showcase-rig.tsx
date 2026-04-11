@@ -1,13 +1,15 @@
 "use client";
 
-import { useAnimations, useGLTF } from "@react-three/drei";
+import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { use, useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import {
+  AnimationAction,
   AnimationClip,
   AnimationMixer,
   Box3,
   Color,
+  Euler,
   Group,
   LoopRepeat,
   MathUtils,
@@ -16,6 +18,7 @@ import {
   MeshStandardMaterial,
   NoColorSpace,
   PointLight,
+  Quaternion,
   SRGBColorSpace,
   SkinnedMesh,
   Vector2,
@@ -26,14 +29,39 @@ import {
 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
+import {
+  stepAstronautInteractionState,
+  useAstronautInteractionState,
+} from "@/hooks/use-astronaut-interaction-state";
+import {
+  ASTRONAUT_INTERACTION_BONE_KEYS,
+  applyAstronautLookAtOffsets,
+  applyAstronautTrackArmOffsets,
+  applyAstronautUpperBodyTurn,
+  createAstronautBoneOffsetMap,
+  createAstronautEulerFromOffset,
+  resetAstronautBoneOffsetMap,
+  type AstronautBoneOffsetMap,
+  type AstronautInteractionBoneKey,
+} from "@/lib/astronaut-showcase/bone-offsets";
+import {
+  getAstronautInteractionTimestamp,
+  stepAstronautPointerController,
+  type AstronautPointerController,
+} from "@/lib/astronaut-showcase/interaction-controller";
 import { smoothstep } from "@/lib/scroll-motion";
 import { type AstronautShowcaseSceneConfig, type MotionConfig } from "@/src/config";
 
 const PORTRAIT_SAMPLE_COUNT = 24;
-const PORTRAIT_HEIGHT_SAFETY = 1.04;
 const PORTRAIT_TARGET_HEAD_LERP = 0.72;
 const PORTRAIT_WAIST_LERP = 0.34;
-const PORTRAIT_WIDTH_SAFETY = 1.24;
+const PORTRAIT_RUNTIME_TARGET_CLAMP = {
+  x: 0.18,
+  y: 0.24,
+  z: 0.1,
+} as const;
+const DIAGNOSTIC_INTERACTION_KEYS = ["head", "neck", "spine2"] as const;
+const RESERVED_TRACK_BINDING_CHARACTERS_RE = /[\[\]\.:/]/g;
 const PORTRAIT_FRAME_NODE_NAMES = {
   head: "mixamorig:Head_06",
   hips: "mixamorig:Hips_01",
@@ -44,6 +72,7 @@ const DEFAULT_VIEWPORT_ASPECT = 16 / 9;
 
 type AstronautShowcaseRigProps = {
   motion: MotionConfig["astronautShowcase"];
+  pointerController: AstronautPointerController;
   portraitTargetRef: MutableRefObject<Vector3>;
   preparedAsset: PreparedAstronautAsset;
   progress: number;
@@ -170,6 +199,59 @@ type PreparedPortraitBindings = {
   summary: PortraitBindingSummary;
 };
 
+type InteractionBindingResolutionSource =
+  | "missing"
+  | "sceneFallback"
+  | "skeletonBone";
+
+type InteractionBindingSummary = {
+  fallbackOnlyNodes: string[];
+  missingNodes: string[];
+  resolutionSources: Partial<
+    Record<AstronautInteractionBoneKey, InteractionBindingResolutionSource>
+  >;
+  resolvedNodes: string[];
+};
+
+type InteractionBoneBindings = Partial<
+  Record<AstronautInteractionBoneKey, Object3D | null>
+>;
+
+type PreparedInteractionBindings = {
+  bindings: InteractionBoneBindings;
+  summary: InteractionBindingSummary;
+};
+
+type AstronautNodeLookups = {
+  sceneByExactName: ReadonlyMap<string, Object3D>;
+  sceneBySanitizedName: ReadonlyMap<string, Object3D>;
+  skeletonByExactName: ReadonlyMap<string, Object3D>;
+  skeletonBySanitizedName: ReadonlyMap<string, Object3D>;
+};
+
+type InteractionBindingAuditClassification =
+  | "missing"
+  | "sameNameDifferentInstance"
+  | "unreferenced"
+  | "visibleSkinnedBone";
+
+type InteractionBindingAuditEntry = {
+  classification: InteractionBindingAuditClassification;
+  key: AstronautInteractionBoneKey;
+  parentChain: string[];
+  requestedName: string;
+  resolutionSource: InteractionBindingResolutionSource;
+  resolvedName: string | null;
+  resolvedUuid: string | null;
+  sameNameDifferentInstanceMeshNames: string[];
+  visibleMeshNames: string[];
+};
+
+type InteractionBindingAuditSummary = {
+  entries: InteractionBindingAuditEntry[];
+  visibleSkinnedMeshCount: number;
+};
+
 type ResolvedPortraitFrame = {
   head: Vector3;
   hips: Vector3;
@@ -193,6 +275,8 @@ type MaterialLookdevTarget = {
 };
 
 export type PreparedAstronautAsset = {
+  interactionBindingSummary: InteractionBindingSummary;
+  interactionBindings: InteractionBoneBindings;
   portraitFrameBindings: PortraitFrameBindings;
   materialBindingSummary: MaterialBindingSummary;
   materialLookdevSummary: MaterialLookdevSummaryEntry[];
@@ -225,6 +309,7 @@ export function usePreparedAstronautAsset(scene: AstronautShowcaseSceneConfig) {
 
 export function AstronautShowcaseRig({
   motion,
+  pointerController,
   portraitTargetRef,
   preparedAsset,
   progress,
@@ -233,37 +318,90 @@ export function AstronautShowcaseRig({
   const presentationRef = useRef<Group>(null);
   const animationRootRef = useRef<Group>(null);
   const practicalLightRefs = useRef<(PointLight | null)[]>([]);
-  const { actions, names } = useAnimations(
-    preparedAsset.sanitizedAnimations,
-    animationRootRef,
-  );
+  const interactionStateRef = useAstronautInteractionState();
+  const mixerRef = useRef<AnimationMixer | null>(null);
+  const baseActionRef = useRef<AnimationAction | null>(null);
+  const resolvedClipRef = useRef<AnimationClip | null>(null);
+  const boneOffsets = useMemo(() => createAstronautBoneOffsetMap(), []);
+  const baseBoneQuaternionsRef = useRef(createAstronautQuaternionMap());
+  const offsetEuler = useMemo(() => new Euler(), []);
+  const offsetQuaternion = useMemo(() => new Quaternion(), []);
   const worldSample = useMemo(() => new Vector3(), []);
   const localLightPosition = useMemo(() => new Vector3(), []);
   const runtimePortraitFrame = useMemo(() => createResolvedPortraitFrame(), []);
   const runtimePortraitTarget = useMemo(() => new Vector3(), []);
+  const runtimePortraitTargetDelta = useMemo(() => new Vector3(), []);
+  const interactionBindingSummaryLoggedRef = useRef(false);
+  const interactionBindingAuditLoggedRef = useRef(false);
+  const mixerDiagnosticLoggedRef = useRef(false);
+  const pointerEnterDiagnosticLoggedRef = useRef(false);
+  const pointerTrackDiagnosticLoggedRef = useRef(false);
+  const previousPointerInsideRef = useRef(false);
   const runtimeTargetSummaryLoggedRef = useRef(false);
   const runtimeBustLockWarnedRef = useRef(false);
   const portraitTargetBias = useMemo(() => {
     return new Vector3(...scene.stage.portraitTargetBias);
   }, [scene.stage.portraitTargetBias]);
+  const resolvedBaseClip = useMemo(() => {
+    const matchedClip = preparedAsset.sanitizedAnimations.find((clip) => {
+      return clip.name === scene.model.animation.clipName;
+    });
+    const clip = matchedClip ?? preparedAsset.sanitizedAnimations[0] ?? null;
+
+    return {
+      clip,
+      clipName: clip?.name ?? null,
+    };
+  }, [preparedAsset.sanitizedAnimations, scene.model.animation.clipName]);
 
   useEffect(() => {
+    interactionBindingSummaryLoggedRef.current = false;
+    interactionBindingAuditLoggedRef.current = false;
+    mixerDiagnosticLoggedRef.current = false;
+    pointerEnterDiagnosticLoggedRef.current = false;
+    pointerTrackDiagnosticLoggedRef.current = false;
+    previousPointerInsideRef.current = false;
     runtimeTargetSummaryLoggedRef.current = false;
     runtimeBustLockWarnedRef.current = false;
   }, [preparedAsset]);
 
   useEffect(() => {
-    const clipName =
-      actions[scene.model.animation.clipName] !== undefined
-        ? scene.model.animation.clipName
-        : names[0];
-    const action = clipName ? actions[clipName] : undefined;
+    interactionStateRef.current = {
+      ...interactionStateRef.current,
+      headLook: interactionStateRef.current.headLook.set(0, 0),
+      neckLook: interactionStateRef.current.neckLook.set(0, 0),
+      spineLook: interactionStateRef.current.spineLook.set(0, 0),
+      status: "idle",
+      statusEnteredAt: 0,
+      turnX: 0,
+    };
+  }, [interactionStateRef, preparedAsset]);
 
-    if (!action) {
+  useEffect(() => {
+    const animationRoot = animationRootRef.current;
+    const clip = resolvedBaseClip.clip;
+
+    if (!animationRoot || !clip) {
+      mixerRef.current = null;
+      baseActionRef.current = null;
+      resolvedClipRef.current = null;
+
+      if (process.env.NODE_ENV !== "production" && !mixerDiagnosticLoggedRef.current) {
+        mixerDiagnosticLoggedRef.current = true;
+        console.warn("Astronaut explicit mixer missing base clip", {
+          configuredClipName: scene.model.animation.clipName,
+          availableClipNames: preparedAsset.sanitizedAnimations.map((candidate) => {
+            return candidate.name;
+          }),
+        });
+      }
+
       return;
     }
 
-    const duration = action.getClip().duration || 0;
+    const mixer = new AnimationMixer(animationRoot);
+    const action = mixer.clipAction(clip, animationRoot);
+    const duration = clip.duration || 0;
 
     action.reset();
     action.fadeIn(scene.model.animation.fadeInSeconds);
@@ -276,18 +414,99 @@ export function AstronautShowcaseRig({
       : preparedAsset.portraitState.resolvedStartTime;
     action.play();
 
+    mixerRef.current = mixer;
+    baseActionRef.current = action;
+    resolvedClipRef.current = clip;
+
+    if (process.env.NODE_ENV !== "production" && !mixerDiagnosticLoggedRef.current) {
+      mixerDiagnosticLoggedRef.current = true;
+      console.info("Astronaut explicit mixer ready", {
+        clipName: resolvedBaseClip.clipName,
+        mixerReady: true,
+        timeScale: scene.model.animation.timeScale,
+      });
+    }
+
     return () => {
       action.fadeOut(0.2);
+      action.stop();
+      mixer.stopAllAction();
+      mixer.uncacheClip(clip);
+      mixer.uncacheRoot(animationRoot);
+
+      if (mixerRef.current === mixer) {
+        mixerRef.current = null;
+      }
+      if (baseActionRef.current === action) {
+        baseActionRef.current = null;
+      }
+      if (resolvedClipRef.current === clip) {
+        resolvedClipRef.current = null;
+      }
     };
   }, [
-    actions,
-    names,
     preparedAsset.portraitState.resolvedStartTime,
+    preparedAsset.sanitizedAnimations,
+    resolvedBaseClip.clip,
+    resolvedBaseClip.clipName,
     scene.model.animation.clipName,
     scene.model.animation.fadeInSeconds,
     scene.model.animation.timeScale,
   ]);
 
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || interactionBindingSummaryLoggedRef.current) {
+      return;
+    }
+
+    interactionBindingSummaryLoggedRef.current = true;
+
+    console.info("Astronaut interaction binding summary", {
+      fallbackOnlyNodes: preparedAsset.interactionBindingSummary.fallbackOnlyNodes,
+      missingNodes: preparedAsset.interactionBindingSummary.missingNodes,
+      resolutionSources: preparedAsset.interactionBindingSummary.resolutionSources,
+      resolvedNodes: preparedAsset.interactionBindingSummary.resolvedNodes,
+    });
+
+    if (
+      preparedAsset.interactionBindingSummary.missingNodes.length > 0 ||
+      preparedAsset.interactionBindingSummary.fallbackOnlyNodes.length > 0
+    ) {
+      console.warn(
+        "Astronaut interaction binding missing nodes",
+        preparedAsset.interactionBindingSummary,
+      );
+    }
+  }, [preparedAsset]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || interactionBindingAuditLoggedRef.current) {
+      return;
+    }
+
+    interactionBindingAuditLoggedRef.current = true;
+
+    const bindingAudit = createInteractionBindingAudit(
+      preparedAsset.preparedScene,
+      preparedAsset.interactionBindings,
+      preparedAsset.interactionBindingSummary,
+      scene,
+    );
+
+    console.info("Astronaut interaction binding audit", bindingAudit);
+
+    const degradedEntries = bindingAudit.entries.filter((entry) => {
+      return entry.classification !== "visibleSkinnedBone";
+    });
+
+    if (degradedEntries.length > 0) {
+      console.warn("Astronaut interaction binding degraded", degradedEntries);
+    }
+  }, [preparedAsset, scene]);
+
+  // Keep this at the default/non-positive priority: a positive priority would
+  // take over rendering in the current fiber version and disable auto-rendering.
+  // This rig owns both mixer.update(...) and additive offsets in one pass.
   useFrame((state, delta) => {
     if (!presentationRef.current || !animationRootRef.current) {
       return;
@@ -370,6 +589,75 @@ export function AstronautShowcaseRig({
     const nextScale = MathUtils.damp(currentScale, targetScale, 4.8, delta);
     presentationRef.current.scale.setScalar(nextScale);
     presentationRef.current.updateMatrixWorld(true);
+    mixerRef.current?.update(delta);
+    animationRootRef.current.updateMatrixWorld(true);
+
+    const timestamp = getAstronautInteractionTimestamp();
+    const pointerSnapshot = stepAstronautPointerController(
+      pointerController,
+      motion.pointer,
+      delta,
+      timestamp,
+    );
+
+    if (
+      process.env.NODE_ENV !== "production" &&
+      pointerSnapshot.inside &&
+      !previousPointerInsideRef.current &&
+      !pointerEnterDiagnosticLoggedRef.current
+    ) {
+      pointerEnterDiagnosticLoggedRef.current = true;
+      console.info("Astronaut pointer interaction entered", {
+        raw: pointerSnapshot.raw.toArray(),
+        smoothed: pointerSnapshot.smoothed.toArray(),
+        stageUv: pointerSnapshot.stageUv.toArray(),
+      });
+    }
+    if (
+      process.env.NODE_ENV !== "production" &&
+      pointerSnapshot.inside &&
+      !pointerTrackDiagnosticLoggedRef.current
+    ) {
+      pointerTrackDiagnosticLoggedRef.current = true;
+      console.info("Astronaut pointer track sample", {
+        smoothed: pointerSnapshot.smoothed.toArray(),
+      });
+    }
+    previousPointerInsideRef.current = pointerSnapshot.inside;
+
+    stepAstronautInteractionState(
+      interactionStateRef.current,
+      pointerSnapshot,
+      motion,
+      delta,
+      timestamp,
+    );
+    resetAstronautBoneOffsetMap(boneOffsets);
+    applyAstronautLookAtOffsets(
+      boneOffsets,
+      interactionStateRef.current,
+      motion,
+      1,
+    );
+    applyAstronautUpperBodyTurn(
+      boneOffsets,
+      interactionStateRef.current,
+      motion,
+      1,
+    );
+    applyAstronautTrackArmOffsets(
+      boneOffsets,
+      pointerSnapshot,
+      motion,
+      1,
+    );
+    applyAstronautInteractionBoneOffsets(
+      preparedAsset.interactionBindings,
+      boneOffsets,
+      baseBoneQuaternionsRef.current,
+      offsetEuler,
+      offsetQuaternion,
+    );
     animationRootRef.current.updateMatrixWorld(true);
 
     const hasRuntimePortraitTarget = updatePortraitTarget(
@@ -379,16 +667,18 @@ export function AstronautShowcaseRig({
       portraitTargetRef,
       runtimePortraitFrame,
       runtimePortraitTarget,
+      runtimePortraitTargetDelta,
       delta,
     );
     if (process.env.NODE_ENV !== "production" && hasRuntimePortraitTarget) {
-      const runtimeTargetDeltaY =
-        runtimePortraitTarget.y - preparedAsset.portraitState.portraitBaseTarget.y;
+      const runtimeTargetDeltaY = runtimePortraitTargetDelta.y;
 
       if (!runtimeTargetSummaryLoggedRef.current) {
         runtimeTargetSummaryLoggedRef.current = true;
         console.info("Astronaut runtime portrait target", {
+          portraitBaseTarget: preparedAsset.portraitState.portraitBaseTarget.toArray(),
           runtimePortraitTarget: runtimePortraitTarget.toArray(),
+          runtimeTargetDelta: runtimePortraitTargetDelta.toArray(),
           runtimeTargetDeltaY,
         });
       }
@@ -451,7 +741,9 @@ function prepareAstronautAsset(
     scene.model.materials,
   );
   const sanitizedAnimations = sanitizeAstronautAnimations(sourceAnimations, scene);
-  const portraitBindings = bindPortraitSkeleton(preparedScene, scene);
+  const nodeLookups = buildAstronautNodeLookups(preparedScene);
+  const portraitBindings = bindPortraitSkeleton(nodeLookups, scene);
+  const interactionBindings = bindAstronautInteractionNodes(nodeLookups, scene);
   const portraitState = resolvePortraitState(
     preparedScene,
     sanitizedAnimations,
@@ -464,6 +756,8 @@ function prepareAstronautAsset(
   preparedScene.updateMatrixWorld(true);
 
   return {
+    interactionBindingSummary: interactionBindings.summary,
+    interactionBindings: interactionBindings.bindings,
     portraitFrameBindings: portraitBindings.frameBindings,
     materialBindingSummary: materialPreparation.materialBindingSummary,
     materialLookdevSummary: materialPreparation.materialLookdevSummary,
@@ -473,7 +767,7 @@ function prepareAstronautAsset(
       ? []
       : portraitBindings.focusBindings,
     portraitState,
-    practicalLightBindings: bindPracticalLights(preparedScene, scene),
+    practicalLightBindings: bindPracticalLights(nodeLookups, scene),
     preparedScene,
     sanitizedAnimations,
   };
@@ -484,7 +778,14 @@ function sanitizeAstronautAnimations(
   scene: AstronautShowcaseSceneConfig,
 ) {
   const strippedNodes = new Set(
-    scene.model.animation.stripTranslationNodes.map((name) => name.toLowerCase()),
+    scene.model.animation.stripTranslationNodes.flatMap((name) => {
+      const lowerName = name.toLowerCase();
+      const sanitizedLowerName = sanitizeAstronautRuntimeNodeName(name).toLowerCase();
+
+      return lowerName === sanitizedLowerName
+        ? [lowerName]
+        : [lowerName, sanitizedLowerName];
+    }),
   );
 
   return sourceClips.map((clip) => {
@@ -956,16 +1257,15 @@ function materialHasMeaningfulEmissive(material: LookdevCapableMaterial) {
 }
 
 function bindPortraitSkeleton(
-  preparedScene: Group,
+  nodeLookups: AstronautNodeLookups,
   scene: AstronautShowcaseSceneConfig,
 ): PreparedPortraitBindings {
-  const skeletonBoneMap = buildSkeletonBoneMap(preparedScene);
   const missingFocusNodes: string[] = [];
   const resolvedFocusNodes: string[] = [];
   const focusBindings = scene.stage.focusNodes
     .map((nodeName, index) => {
       const weight = scene.stage.focusWeights[index] ?? 0;
-      const node = resolvePortraitNode(preparedScene, skeletonBoneMap, nodeName);
+      const node = resolvePortraitNode(nodeLookups, nodeName);
 
       if (!node) {
         missingFocusNodes.push(nodeName);
@@ -986,16 +1286,14 @@ function bindPortraitSkeleton(
     .filter((binding): binding is FocusNodeBinding => binding !== null);
 
   const frameBindings: PortraitFrameBindings = {
-    head: resolvePortraitNode(preparedScene, skeletonBoneMap, PORTRAIT_FRAME_NODE_NAMES.head),
-    hips: resolvePortraitNode(preparedScene, skeletonBoneMap, PORTRAIT_FRAME_NODE_NAMES.hips),
+    head: resolvePortraitNode(nodeLookups, PORTRAIT_FRAME_NODE_NAMES.head),
+    hips: resolvePortraitNode(nodeLookups, PORTRAIT_FRAME_NODE_NAMES.hips),
     leftShoulder: resolvePortraitNode(
-      preparedScene,
-      skeletonBoneMap,
+      nodeLookups,
       PORTRAIT_FRAME_NODE_NAMES.leftShoulder,
     ),
     rightShoulder: resolvePortraitNode(
-      preparedScene,
-      skeletonBoneMap,
+      nodeLookups,
       PORTRAIT_FRAME_NODE_NAMES.rightShoulder,
     ),
   };
@@ -1014,15 +1312,69 @@ function bindPortraitSkeleton(
       missingFrameNodes,
       resolvedFocusNodes,
       resolvedFrameNodes,
-      skeletonBoneCount: skeletonBoneMap.size,
+      skeletonBoneCount: nodeLookups.skeletonByExactName.size,
     },
   };
 }
 
-function buildSkeletonBoneMap(preparedScene: Group) {
-  const skeletonBoneMap = new Map<string, Object3D>();
+function bindAstronautInteractionNodes(
+  nodeLookups: AstronautNodeLookups,
+  scene: AstronautShowcaseSceneConfig,
+): PreparedInteractionBindings {
+  const bindings = {} as InteractionBoneBindings;
+  const fallbackOnlyNodes: string[] = [];
+  const missingNodes: string[] = [];
+  const resolutionSources = {} as Partial<
+    Record<AstronautInteractionBoneKey, InteractionBindingResolutionSource>
+  >;
+  const resolvedNodes: string[] = [];
+
+  ASTRONAUT_INTERACTION_BONE_KEYS.forEach((key) => {
+    const nodeName = scene.model.interactionNodes[key];
+    const skeletonNode = resolveAstronautSkeletonNode(nodeLookups, nodeName);
+    const fallbackNode = resolveAstronautSceneNode(nodeLookups, nodeName);
+    const resolutionSource: InteractionBindingResolutionSource = skeletonNode
+      ? "skeletonBone"
+      : fallbackNode
+        ? "sceneFallback"
+        : "missing";
+
+    bindings[key] = skeletonNode;
+    resolutionSources[key] = resolutionSource;
+
+    if (!skeletonNode) {
+      missingNodes.push(nodeName);
+
+      if (fallbackNode) {
+        fallbackOnlyNodes.push(nodeName);
+      }
+
+      return;
+    }
+
+    resolvedNodes.push(nodeName);
+  }, 1);
+
+  return {
+    bindings,
+    summary: {
+      fallbackOnlyNodes,
+      missingNodes,
+      resolutionSources,
+      resolvedNodes,
+    },
+  };
+}
+
+function buildAstronautNodeLookups(preparedScene: Group): AstronautNodeLookups {
+  const skeletonByExactName = new Map<string, Object3D>();
+  const skeletonBySanitizedName = new Map<string, Object3D>();
+  const sceneByExactName = new Map<string, Object3D>();
+  const sceneBySanitizedName = new Map<string, Object3D>();
 
   preparedScene.traverse((object) => {
+    rememberAstronautNamedNode(sceneByExactName, sceneBySanitizedName, object);
+
     const skinnedMesh = object as SkinnedMesh;
 
     if (!skinnedMesh.isSkinnedMesh) {
@@ -1030,23 +1382,26 @@ function buildSkeletonBoneMap(preparedScene: Group) {
     }
 
     skinnedMesh.skeleton.bones.forEach((bone) => {
-      if (!bone.name || skeletonBoneMap.has(bone.name)) {
-        return;
-      }
-
-      skeletonBoneMap.set(bone.name, bone);
+      rememberAstronautNamedNode(skeletonByExactName, skeletonBySanitizedName, bone);
     });
   });
 
-  return skeletonBoneMap;
+  return {
+    sceneByExactName,
+    sceneBySanitizedName,
+    skeletonByExactName,
+    skeletonBySanitizedName,
+  };
 }
 
 function resolvePortraitNode(
-  preparedScene: Group,
-  skeletonBoneMap: ReadonlyMap<string, Object3D>,
+  nodeLookups: AstronautNodeLookups,
   nodeName: string,
 ) {
-  return skeletonBoneMap.get(nodeName) ?? preparedScene.getObjectByName(nodeName) ?? null;
+  return (
+    resolveAstronautSkeletonNode(nodeLookups, nodeName) ??
+    resolveAstronautSceneNode(nodeLookups, nodeName)
+  );
 }
 
 function resolvePortraitState(
@@ -1137,45 +1492,15 @@ function resolvePortraitState(
   mixer.setTime(resolvedStartTime);
   preparedScene.updateMatrixWorld(true);
 
-  const resolvedFrame = resolvePortraitFrameWorld(
-    portraitBindings.frameBindings,
-    presentationBasis,
-  );
-
-  if (!resolvedFrame) {
-    return {
-      autoFitDistance: fallbackDistance,
-      portraitBaseTarget: fallbackTarget,
-      portraitHeight: fallbackHeight,
-      resolvedCameraDistance: fallbackDistance,
-      portraitWidth: fallbackWidth,
-      resolvedStartTime,
-      shoulderMid: fallbackShoulderMid,
-      waistAnchor: fallbackWaistAnchor,
-    };
-  }
-
-  const portraitHeight = computePortraitHeightWorld(resolvedFrame);
-  const portraitWidth = computePortraitWidthWorld(resolvedFrame);
-  const portraitBaseTarget = computePortraitTargetWorld(resolvedFrame, portraitTargetBias);
-  const resolvedCameraDistance = computeAutoFitDistance(
-    portraitHeight,
-    portraitWidth,
-    scene.camera.fov,
-    scene.stage.portraitFillRatio,
-    DEFAULT_VIEWPORT_ASPECT,
-    scene.camera.distanceBias,
-  );
-
   return {
-    autoFitDistance: resolvedCameraDistance,
-    portraitBaseTarget,
-    portraitHeight,
-    resolvedCameraDistance,
-    portraitWidth,
+    autoFitDistance: fallbackDistance,
+    portraitBaseTarget: fallbackTarget,
+    portraitHeight: fallbackHeight,
+    resolvedCameraDistance: fallbackDistance,
+    portraitWidth: fallbackWidth,
     resolvedStartTime,
-    shoulderMid: resolvedFrame.shoulderMid,
-    waistAnchor: resolvedFrame.waistAnchor,
+    shoulderMid: fallbackShoulderMid,
+    waistAnchor: fallbackWaistAnchor,
   };
 }
 
@@ -1276,24 +1601,15 @@ function scorePortraitPoseCloseness(
 }
 
 function bindPracticalLights(
-  preparedScene: Group,
+  nodeLookups: AstronautNodeLookups,
   scene: AstronautShowcaseSceneConfig,
 ) {
   return scene.lights.practical.map((light) => ({
-    node: preparedScene.getObjectByName(light.nodeName) ?? null,
+    node:
+      resolveAstronautSkeletonNode(nodeLookups, light.nodeName) ??
+      resolveAstronautSceneNode(nodeLookups, light.nodeName),
     offset: new Vector3(...light.offset),
   })) satisfies PracticalLightBinding[];
-}
-
-function computePortraitTargetWorld(
-  frame: ResolvedPortraitFrame,
-  portraitTargetBias: Vector3,
-) {
-  return writePortraitTargetWorld(
-    new Vector3(),
-    frame,
-    portraitTargetBias,
-  );
 }
 
 function writePortraitTargetWorld(
@@ -1305,20 +1621,6 @@ function writePortraitTargetWorld(
     .copy(frame.waistAnchor)
     .lerp(frame.head, PORTRAIT_TARGET_HEAD_LERP)
     .add(portraitTargetBias);
-}
-
-function computePortraitHeightWorld(frame: ResolvedPortraitFrame) {
-  return (
-    Math.max(frame.head.y - frame.waistAnchor.y, 0.0001) *
-    PORTRAIT_HEIGHT_SAFETY
-  );
-}
-
-function computePortraitWidthWorld(frame: ResolvedPortraitFrame) {
-  return (
-    Math.max(frame.leftShoulder.distanceTo(frame.rightShoulder), 0.0001) *
-    PORTRAIT_WIDTH_SAFETY
-  );
 }
 
 function computeAutoFitDistance(
@@ -1449,6 +1751,7 @@ function updatePortraitTarget(
   portraitTargetRef: MutableRefObject<Vector3>,
   runtimePortraitFrame: ResolvedPortraitFrame,
   runtimePortraitTarget: Vector3,
+  runtimePortraitTargetDelta: Vector3,
   delta: number,
 ) {
   const resolvedRuntimeFrame = resolvePortraitFrameRuntimeWorld(
@@ -1466,6 +1769,25 @@ function updatePortraitTarget(
     resolvedRuntimeFrame,
     portraitTargetBias,
   );
+  runtimePortraitTargetDelta
+    .copy(runtimePortraitTarget)
+    .sub(fallbackTarget);
+  runtimePortraitTargetDelta.x = MathUtils.clamp(
+    runtimePortraitTargetDelta.x,
+    -PORTRAIT_RUNTIME_TARGET_CLAMP.x,
+    PORTRAIT_RUNTIME_TARGET_CLAMP.x,
+  );
+  runtimePortraitTargetDelta.y = MathUtils.clamp(
+    runtimePortraitTargetDelta.y,
+    -PORTRAIT_RUNTIME_TARGET_CLAMP.y,
+    PORTRAIT_RUNTIME_TARGET_CLAMP.y,
+  );
+  runtimePortraitTargetDelta.z = MathUtils.clamp(
+    runtimePortraitTargetDelta.z,
+    -PORTRAIT_RUNTIME_TARGET_CLAMP.z,
+    PORTRAIT_RUNTIME_TARGET_CLAMP.z,
+  );
+  runtimePortraitTarget.copy(fallbackTarget).add(runtimePortraitTargetDelta);
   portraitTargetRef.current.lerp(
     runtimePortraitTarget,
     1 - Math.exp(-delta * 10),
@@ -1499,6 +1821,191 @@ function updatePracticalLights(
 
     light.visible = true;
     light.position.copy(localLightPosition);
+  });
+}
+
+function createAstronautQuaternionMap() {
+  return ASTRONAUT_INTERACTION_BONE_KEYS.reduce(
+    (accumulator, key) => {
+      accumulator[key] = new Quaternion();
+      return accumulator;
+    },
+    {} as Record<AstronautInteractionBoneKey, Quaternion>,
+    );
+}
+
+function createInteractionBindingAudit(
+  preparedScene: Group,
+  bindings: InteractionBoneBindings,
+  summary: InteractionBindingSummary,
+  scene: AstronautShowcaseSceneConfig,
+): InteractionBindingAuditSummary {
+  const skinnedMeshes = collectVisibleSkinnedMeshBoneUsage(preparedScene);
+  const entries = DIAGNOSTIC_INTERACTION_KEYS.map((key) => {
+    const requestedName = scene.model.interactionNodes[key];
+    const sanitizedRequestedName = sanitizeAstronautRuntimeNodeName(requestedName);
+    const node = bindings[key] ?? null;
+    const visibleMeshNames: string[] = [];
+    const sameNameDifferentInstanceMeshNames: string[] = [];
+
+    skinnedMeshes.forEach((meshUsage) => {
+      if (node && meshUsage.boneUuids.has(node.uuid)) {
+        visibleMeshNames.push(meshUsage.meshName);
+        return;
+      }
+
+      if (
+        meshUsage.boneNames.has(requestedName) ||
+        meshUsage.boneNames.has(sanitizedRequestedName)
+      ) {
+        sameNameDifferentInstanceMeshNames.push(meshUsage.meshName);
+      }
+    });
+
+    const classification: InteractionBindingAuditClassification = !node
+      ? "missing"
+      : visibleMeshNames.length > 0
+        ? "visibleSkinnedBone"
+        : sameNameDifferentInstanceMeshNames.length > 0
+          ? "sameNameDifferentInstance"
+          : "unreferenced";
+
+    return {
+      classification,
+      key,
+      parentChain: node ? createObjectParentChain(node) : [],
+      requestedName,
+      resolutionSource: summary.resolutionSources[key] ?? "missing",
+      resolvedName: node?.name ?? null,
+      resolvedUuid: node?.uuid ?? null,
+      sameNameDifferentInstanceMeshNames,
+      visibleMeshNames,
+    } satisfies InteractionBindingAuditEntry;
+  });
+
+  return {
+    entries,
+    visibleSkinnedMeshCount: skinnedMeshes.length,
+  };
+}
+
+function collectVisibleSkinnedMeshBoneUsage(preparedScene: Group) {
+  const usage: Array<{
+    boneNames: Set<string>;
+    boneUuids: Set<string>;
+    meshName: string;
+  }> = [];
+
+  preparedScene.traverse((object) => {
+    const skinnedMesh = object as SkinnedMesh;
+
+    if (!skinnedMesh.isSkinnedMesh || !skinnedMesh.visible) {
+      return;
+    }
+
+    usage.push({
+      boneNames: new Set(
+        skinnedMesh.skeleton.bones.map((bone) => {
+          return bone.name;
+        }),
+      ),
+      boneUuids: new Set(
+        skinnedMesh.skeleton.bones.map((bone) => {
+          return bone.uuid;
+        }),
+      ),
+      meshName: skinnedMesh.name || "(unnamed skinned mesh)",
+    });
+  });
+
+  return usage;
+}
+
+function sanitizeAstronautRuntimeNodeName(name: string) {
+  return name
+    .replace(/\s/g, "_")
+    .replace(RESERVED_TRACK_BINDING_CHARACTERS_RE, "");
+}
+
+function rememberAstronautNamedNode(
+  exactLookup: Map<string, Object3D>,
+  sanitizedLookup: Map<string, Object3D>,
+  node: Object3D,
+) {
+  if (!node.name) {
+    return;
+  }
+
+  if (!exactLookup.has(node.name)) {
+    exactLookup.set(node.name, node);
+  }
+
+  const sanitizedName = sanitizeAstronautRuntimeNodeName(node.name);
+
+  if (sanitizedName && !sanitizedLookup.has(sanitizedName)) {
+    sanitizedLookup.set(sanitizedName, node);
+  }
+}
+
+function resolveAstronautSkeletonNode(
+  nodeLookups: AstronautNodeLookups,
+  nodeName: string,
+) {
+  return (
+    nodeLookups.skeletonByExactName.get(nodeName) ??
+    nodeLookups.skeletonBySanitizedName.get(
+      sanitizeAstronautRuntimeNodeName(nodeName),
+    ) ??
+    null
+  );
+}
+
+function resolveAstronautSceneNode(
+  nodeLookups: AstronautNodeLookups,
+  nodeName: string,
+) {
+  return (
+    nodeLookups.sceneByExactName.get(nodeName) ??
+    nodeLookups.sceneBySanitizedName.get(
+      sanitizeAstronautRuntimeNodeName(nodeName),
+    ) ??
+    null
+  );
+}
+
+function createObjectParentChain(node: Object3D) {
+  const parentChain: string[] = [];
+  let current: Object3D | null = node;
+  let depth = 0;
+
+  while (current && depth < 8) {
+    parentChain.push(current.name || current.type);
+    current = current.parent;
+    depth += 1;
+  }
+
+  return parentChain;
+}
+
+function applyAstronautInteractionBoneOffsets(
+  bindings: InteractionBoneBindings,
+  offsets: AstronautBoneOffsetMap,
+  baseQuaternions: Record<AstronautInteractionBoneKey, Quaternion>,
+  offsetEuler: Euler,
+  offsetQuaternion: Quaternion,
+) {
+  ASTRONAUT_INTERACTION_BONE_KEYS.forEach((key) => {
+    const node = bindings[key];
+
+    if (!node) {
+      return;
+    }
+
+    baseQuaternions[key].copy(node.quaternion);
+    offsetQuaternion.setFromEuler(
+      createAstronautEulerFromOffset(offsets[key], offsetEuler),
+    );
+    node.quaternion.copy(baseQuaternions[key]).multiply(offsetQuaternion);
   });
 }
 

@@ -1,8 +1,10 @@
 "use client";
 
-import { startTransition, useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState, type MutableRefObject } from "react";
 
 import { AstronautShowcaseCanvas } from "@/components/three/astronaut-showcase-canvas";
+import { useAstronautShowcaseLifecycle } from "@/hooks/use-astronaut-showcase-lifecycle";
+import { useAstronautPointerTarget } from "@/hooks/use-astronaut-pointer-target";
 import { useSectionScrollProgress } from "@/hooks/use-section-scroll-progress";
 import { clamp, mix, smoothstep } from "@/lib/scroll-motion";
 import type {
@@ -23,8 +25,14 @@ export function AstronautShowcaseSection({
   scene,
 }: AstronautShowcaseSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
+  const renderInvalidationRef = useRef<(() => void) | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
-  const { isActive, progress } = useSectionScrollProgress(sectionRef);
+  const { progress } = useSectionScrollProgress(sectionRef);
+  const lifecycle = useAstronautShowcaseLifecycle(sectionRef, motion);
+  const { pointerController, pointerHandlers } = useAstronautPointerTarget(
+    motion,
+    renderInvalidationRef as MutableRefObject<(() => void) | null>,
+  );
 
   useEffect(() => {
     const element = sectionRef.current;
@@ -63,7 +71,6 @@ export function AstronautShowcaseSection({
 
     return () => observer.disconnect();
   }, [motion.observerMarginPx]);
-
   const revealProgress = smoothstep(
     motion.revealRange[0],
     motion.revealRange[1],
@@ -107,6 +114,12 @@ export function AstronautShowcaseSection({
       >
         <div
           aria-hidden
+          className="absolute inset-0 z-10"
+          style={{ touchAction: "none" }}
+          {...pointerHandlers}
+        />
+        <div
+          aria-hidden
           className="absolute inset-0"
           style={{
             background: `linear-gradient(90deg, ${scene.background.base} 0%, rgba(7, 6, 12, 0.78) 52%, rgba(2, 2, 4, 0.88) 100%)`,
@@ -116,8 +129,8 @@ export function AstronautShowcaseSection({
           aria-hidden
           className="absolute inset-0"
           style={{
-            background: `radial-gradient(96% 86% at 6% 72%, ${scene.background.hazeLeft} 0%, rgba(0, 0, 0, 0) 52%), radial-gradient(58% 46% at 18% 62%, ${scene.background.hazeLeft} 0%, rgba(0, 0, 0, 0) 58%), radial-gradient(64% 54% at 14% 88%, ${scene.background.halo} 0%, rgba(0, 0, 0, 0) 66%), radial-gradient(42% 32% at 60% 14%, ${scene.background.hazeTop} 0%, rgba(0, 0, 0, 0) 74%)`,
-            opacity: clamp(0.38 + revealProgress * 0.22 - exitProgress * 0.08, 0, 0.68),
+            background: `radial-gradient(40% 30% at 58% 14%, ${scene.background.hazeTop} 0%, rgba(0, 0, 0, 0) 72%), linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0%, rgba(0, 0, 0, 0) 34%)`,
+            opacity: clamp(0.08 + revealProgress * 0.08 - exitProgress * 0.04, 0, 0.18),
           }}
         />
         <div
@@ -139,9 +152,11 @@ export function AstronautShowcaseSection({
             }}
           >
             <AstronautShowcaseCanvas
-              active={isActive}
+              lifecycle={lifecycle}
               motion={motion}
+              pointerController={pointerController}
               progress={progress}
+              renderInvalidationRef={renderInvalidationRef}
               scene={scene}
             />
           </div>
@@ -157,7 +172,7 @@ export function AstronautShowcaseSection({
         />
 
         <header
-          className="absolute right-[clamp(1.5rem,5vw,4.8rem)] top-[clamp(1.6rem,6vh,3.5rem)] z-20 max-w-[min(22rem,27vw)] text-right will-change-transform"
+          className="pointer-events-none absolute right-[clamp(1.5rem,5vw,4.8rem)] top-[clamp(1.6rem,6vh,3.5rem)] z-20 max-w-[min(22rem,27vw)] text-right will-change-transform"
           style={{
             opacity: textOpacity,
             transform: `translate3d(0, ${textTranslateY}px, 0)`,

@@ -1,36 +1,43 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { ACESFilmicToneMapping, NoToneMapping } from "three";
 
 import { AstronautShowcaseScene } from "@/components/three/astronaut-showcase-scene";
+import type { AstronautShowcaseLifecycleState } from "@/hooks/use-astronaut-showcase-lifecycle";
 import {
   resolveAstronautPortraitCameraDistance,
   type PreparedAstronautPortraitState,
   usePreparedAstronautAsset,
 } from "@/components/three/astronaut-showcase-rig";
+import type { AstronautPointerController } from "@/lib/astronaut-showcase/interaction-controller";
 import {
   type AstronautShowcaseSceneConfig,
   type MotionConfig,
 } from "@/src/config";
 
 type AstronautShowcaseCanvasProps = {
-  active: boolean;
+  lifecycle: AstronautShowcaseLifecycleState;
   motion: MotionConfig["astronautShowcase"];
+  pointerController: AstronautPointerController;
   progress: number;
+  renderInvalidationRef: MutableRefObject<(() => void) | null>;
   scene: AstronautShowcaseSceneConfig;
 };
 
 export function AstronautShowcaseCanvas({
-  active,
+  lifecycle,
   motion,
+  pointerController,
   progress,
+  renderInvalidationRef,
   scene,
 }: AstronautShowcaseCanvasProps) {
   const [tabVisible, setTabVisible] = useState(
     typeof document === "undefined" ? true : !document.hidden,
   );
+  const activitySummaryRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -49,16 +56,44 @@ export function AstronautShowcaseCanvas({
     };
   }, []);
 
-  const frameloop = !tabVisible ? "never" : active ? "always" : "demand";
+  const active = lifecycle === "active";
+  const frameloop = !tabVisible
+    ? "never"
+    : active
+      ? "always"
+      : "never";
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") {
+      return;
+    }
+
+    const summary = [lifecycle, frameloop, tabVisible ? "visible" : "hidden"].join(
+      "::",
+    );
+
+    if (activitySummaryRef.current === summary) {
+      return;
+    }
+
+    activitySummaryRef.current = summary;
+    console.info("Astronaut canvas activity", {
+      frameloop,
+      lifecycle,
+      tabVisible,
+    });
+  }, [frameloop, lifecycle, tabVisible]);
 
   return (
     <div className="absolute inset-0">
       <Suspense fallback={null}>
         <AstronautShowcaseCanvasInner
-          active={active}
+          lifecycle={lifecycle}
           frameloop={frameloop}
           motion={motion}
+          pointerController={pointerController}
           progress={progress}
+          renderInvalidationRef={renderInvalidationRef}
           scene={scene}
         />
       </Suspense>
@@ -67,14 +102,17 @@ export function AstronautShowcaseCanvas({
 }
 
 function AstronautShowcaseCanvasInner({
-  active,
+  lifecycle,
   frameloop,
   motion,
+  pointerController,
   progress,
+  renderInvalidationRef,
   scene,
 }: AstronautShowcaseCanvasProps & { frameloop: "always" | "demand" | "never" }) {
   const preparedAsset = usePreparedAstronautAsset(scene);
   const loggedSummaryRef = useRef<string | null>(null);
+  const active = lifecycle === "active";
   const cameraPosition = useMemo(() => {
     if (!preparedAsset) {
       return [
@@ -251,9 +289,11 @@ function AstronautShowcaseCanvasInner({
       }}
     >
       <AstronautShowcaseRendererSettings scene={scene} />
+      <AstronautShowcaseInvalidationBridge renderInvalidationRef={renderInvalidationRef} />
       <AstronautShowcaseScene
-        active={active}
+        renderActive={active}
         motion={motion}
+        pointerController={pointerController}
         preparedAsset={preparedAsset}
         progress={progress}
         scene={scene}
@@ -345,6 +385,28 @@ function AstronautShowcaseRendererSettings({
     scene.rendering.toneMappingMode,
     scene.rendering.veil.enabled,
   ]);
+
+  return null;
+}
+
+function AstronautShowcaseInvalidationBridge({
+  renderInvalidationRef,
+}: {
+  renderInvalidationRef: MutableRefObject<(() => void) | null>;
+}) {
+  const invalidate = useThree((state) => state.invalidate);
+
+  useEffect(() => {
+    renderInvalidationRef.current = () => {
+      invalidate();
+    };
+
+    return () => {
+      if (renderInvalidationRef.current) {
+        renderInvalidationRef.current = null;
+      }
+    };
+  }, [invalidate, renderInvalidationRef]);
 
   return null;
 }

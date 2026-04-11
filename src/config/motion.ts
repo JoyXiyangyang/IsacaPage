@@ -96,6 +96,10 @@ type AstronautShowcaseMotionConfig = {
   exitRange: ProgressWindow;
   textRevealRange: ProgressWindow;
   dpr: readonly [number, number];
+  lifecycle: {
+    sleepEnterMarginPx: number;
+    wakeEnterMarginPx: number;
+  };
   cameraDrift: {
     amplitudeX: number;
     amplitudeY: number;
@@ -106,6 +110,72 @@ type AstronautShowcaseMotionConfig = {
     positionAmplitude: AxisVector3;
     positionSpeed: AxisVector3;
     rotationAmplitude: AxisVector3;
+  };
+  pointer: {
+    focusWindow: {
+      x: readonly [number, number];
+      y: readonly [number, number];
+    };
+    deadZone: readonly [number, number];
+    trackingDamping: number;
+    recoverDamping: number;
+    velocitySmoothing: number;
+    fastSweepVelocity: number;
+    fastSweepCooldownMs: number;
+    recoverWindowSeconds: number;
+    headZone: {
+      x: readonly [number, number];
+      y: readonly [number, number];
+    };
+    chestZone: {
+      x: readonly [number, number];
+      y: readonly [number, number];
+    };
+  };
+  look: {
+    head: {
+      yawDeg: number;
+      pitchDeg: number;
+      damping: number;
+    };
+    neck: {
+      yawDeg: number;
+      pitchDeg: number;
+      damping: number;
+    };
+    upperSpine: {
+      yawDeg: number;
+      pitchDeg: number;
+      damping: number;
+    };
+    shoulderYawDeg: number;
+    shoulderRollDeg: number;
+    inspectHeadTiltDeg: number;
+  };
+  turn: {
+    activateThreshold: number;
+    maxYawDeg: number;
+    damping: number;
+    spineWeights: readonly [number, number, number];
+    shoulderWeight: number;
+    armFollowDeg: number;
+    forwardLeanDeg: number;
+  };
+  inspect: {
+    headDwellMs: number;
+    chestDwellMs: number;
+    lowVelocityThreshold: number;
+    enterDamping: number;
+    exitDamping: number;
+    passiveLeanDeg: number;
+  };
+  gesture: {
+    trackSuppression: number;
+    minGapMs: number;
+    majorCooldownMs: number;
+    queueSize: number;
+    idleMs: number;
+    sustainedInteractionMs: number;
   };
 };
 
@@ -222,7 +292,11 @@ export const motionConfig = {
     holdRange: [0.24, 0.68],
     exitRange: [0.7, 0.94],
     textRevealRange: [0.1, 0.26],
-    dpr: [0.84, 1.14],
+    dpr: [1, 1.5],
+    lifecycle: {
+      sleepEnterMarginPx: 96,
+      wakeEnterMarginPx: 140,
+    },
     cameraDrift: {
       amplitudeX: 0.01,
       amplitudeY: 0.008,
@@ -233,6 +307,72 @@ export const motionConfig = {
       positionAmplitude: [0.012, 0.018, 0.008],
       positionSpeed: [0.42, 0.34, 0.28],
       rotationAmplitude: [0.008, 0.006, 0.006],
+    },
+    pointer: {
+      focusWindow: {
+        x: [0.08, 0.72],
+        y: [0.16, 0.9],
+      },
+      deadZone: [0.065, 0.05],
+      trackingDamping: 12,
+      recoverDamping: 5.2,
+      velocitySmoothing: 15,
+      fastSweepVelocity: 4.8,
+        fastSweepCooldownMs: 2800,
+      recoverWindowSeconds: 1.2,
+      headZone: {
+        x: [-0.54, 0.34],
+        y: [0.28, 0.92],
+      },
+      chestZone: {
+        x: [-0.58, 0.42],
+        y: [-0.26, 0.24],
+      },
+    },
+    look: {
+      head: {
+        yawDeg: 22,
+        pitchDeg: 12,
+        damping: 14,
+      },
+      neck: {
+        yawDeg: 10,
+        pitchDeg: 6,
+        damping: 9.4,
+      },
+      upperSpine: {
+        yawDeg: 8,
+        pitchDeg: 4,
+        damping: 6.4,
+      },
+      shoulderYawDeg: 2.8,
+      shoulderRollDeg: 2.4,
+      inspectHeadTiltDeg: 5.8,
+    },
+    turn: {
+      activateThreshold: 0.35,
+      maxYawDeg: 5.8,
+      damping: 3.8,
+      spineWeights: [0.2, 0.34, 0.46],
+      shoulderWeight: 0.22,
+      armFollowDeg: 6.4,
+      forwardLeanDeg: 1.8,
+    },
+    inspect: {
+        headDwellMs: 1100,
+        chestDwellMs: 1500,
+        lowVelocityThreshold: 0.9,
+      enterDamping: 4.8,
+      exitDamping: 3.2,
+      passiveLeanDeg: 2.6,
+    },
+    gesture: {
+      trackSuppression: 0.65,
+        minGapMs: 4200,
+        majorCooldownMs: 12000,
+        queueSize: 1,
+        idleMs: 8000,
+        sustainedInteractionMs: 7200,
     },
   },
   narrative: {

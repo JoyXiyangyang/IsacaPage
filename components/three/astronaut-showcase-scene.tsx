@@ -20,12 +20,12 @@ import {
 import { useFrame, useThree } from "@react-three/fiber";
 import { BlendFunction, Effect } from "postprocessing";
 import {
-  AdditiveBlending,
   ClampToEdgeWrapping,
   Color,
   DirectionalLight,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   MathUtils,
-  NormalBlending,
   Object3D,
   SRGBColorSpace,
   SpotLight,
@@ -33,10 +33,10 @@ import {
   Vector2,
   Vector3,
   type Mesh,
-  type MeshBasicMaterial,
   type Texture,
 } from "three";
 
+import type { AstronautPointerController } from "@/lib/astronaut-showcase/interaction-controller";
 import {
   AstronautShowcaseRig,
   resolveAstronautPortraitCameraDistance,
@@ -48,8 +48,9 @@ import {
 } from "@/src/config";
 
 type AstronautShowcaseSceneProps = {
-  active: boolean;
+  renderActive: boolean;
   motion: MotionConfig["astronautShowcase"];
+  pointerController: AstronautPointerController;
   preparedAsset: PreparedAstronautAsset;
   progress: number;
   scene: AstronautShowcaseSceneConfig;
@@ -132,8 +133,9 @@ const AstronautSketchfabViewerEffect = wrapEffect(
 );
 
 export function AstronautShowcaseScene({
-  active,
+  renderActive,
   motion,
+  pointerController,
   preparedAsset,
   progress,
   scene,
@@ -166,7 +168,10 @@ export function AstronautShowcaseScene({
       <object3D ref={lightTargetRef} />
       <AstronautShowcaseBackdropBoundary key={`${scene.sceneLabel}-backdrop`}>
         <Suspense fallback={null}>
-          <AstronautShowcaseNebulaBackdrop active={active} scene={scene} />
+          <AstronautShowcaseMaterialBackdrop
+            baseTarget={preparedAsset.portraitState.portraitBaseTarget}
+            scene={scene}
+          />
         </Suspense>
       </AstronautShowcaseBackdropBoundary>
 
@@ -265,18 +270,19 @@ export function AstronautShowcaseScene({
         fade
         radius={scene.background.starRadius}
         saturation={0.1}
-        speed={active ? 0.04 : 0.01}
+        speed={renderActive ? 0.04 : 0.01}
       />
 
       <AstronautShowcaseRig
         motion={motion}
+        pointerController={pointerController}
         portraitTargetRef={portraitTargetRef}
         preparedAsset={preparedAsset}
         progress={progress}
         scene={scene}
       />
 
-      {active ? (
+      {renderActive ? (
         <EffectComposer enableNormalPass multisampling={0}>
           <Bloom
             intensity={scene.postprocessing.bloomIntensity}
@@ -354,99 +360,91 @@ class AstronautShowcaseBackdropBoundary extends Component<
   }
 }
 
-function AstronautShowcaseNebulaBackdrop({
-  active,
+function AstronautShowcaseMaterialBackdrop({
+  baseTarget,
   scene,
 }: {
-  active: boolean;
+  baseTarget: Vector3;
   scene: AstronautShowcaseSceneConfig;
 }) {
-  if (scene.background.texturedLayers.length === 0) {
-    return null;
-  }
+  const backdrop = scene.background.materialBackdrop;
+  const texture = useAstronautShowcaseMaterialBackdropTexture(backdrop.textureUrl);
+  const { camera, size } = useThree();
+  const meshRef = useRef<Mesh | null>(null);
+  const anchorOffset = useMemo(
+    () => new Vector3(...backdrop.anchorOffset),
+    [backdrop.anchorOffset],
+  );
+  const anchorPosition = useMemo(() => new Vector3(), []);
+  const cameraDirection = useMemo(() => new Vector3(), []);
+  const backdropPosition = useMemo(() => new Vector3(), []);
 
-  return <AstronautShowcaseNebulaBackdropInner active={active} scene={scene} />;
-}
+  useEffect(() => {
+    const image = texture.image as { height?: number; width?: number } | undefined;
+    const imageAspect =
+      image && image.width && image.height ? image.width / image.height : 2;
+    const viewportAspect =
+      Math.max(size.width / Math.max(size.height, 1), 0.1) *
+      (backdrop.overscan[0] / backdrop.overscan[1]);
 
-function AstronautShowcaseNebulaBackdropInner({
-  active,
-  scene,
-}: {
-  active: boolean;
-  scene: AstronautShowcaseSceneConfig;
-}) {
-  const textures = useAstronautShowcaseBackgroundTextures(scene);
-  const layerRefs = useRef<Array<Mesh | null>>([]);
-  const materialRefs = useRef<Array<MeshBasicMaterial | null>>([]);
+    if (viewportAspect > imageAspect) {
+      const repeatY = imageAspect / viewportAspect;
+      texture.repeat.set(1, repeatY);
+      texture.offset.set(0, (1 - repeatY) * 0.5);
+    } else {
+      const repeatX = viewportAspect / imageAspect;
+      texture.repeat.set(repeatX, 1);
+      texture.offset.set((1 - repeatX) * 0.5, 0);
+    }
 
-  useFrame((state) => {
-    const elapsed = state.clock.elapsedTime;
-    const motionScale = active ? 1 : 0.35;
+    texture.needsUpdate = true;
+  }, [backdrop.overscan, size.height, size.width, texture]);
 
-    layerRefs.current.forEach((mesh, index) => {
-      if (!mesh) {
-        return;
-      }
+  useFrame(() => {
+    const mesh = meshRef.current;
 
-      const layer = scene.background.texturedLayers[index];
-      const pulse =
-        1 +
-        Math.sin(elapsed * (layer.speed * 0.84) + index * 0.64) *
-          layer.pulseAmplitude *
-          motionScale;
+    if (!mesh || !("fov" in camera)) {
+      return;
+    }
 
-      mesh.position.x =
-        layer.position[0] +
-        Math.sin(elapsed * layer.speed + index * 0.48) * layer.drift[0] * motionScale;
-      mesh.position.y =
-        layer.position[1] +
-        Math.cos(elapsed * (layer.speed * 0.76) + index * 0.52) *
-          layer.drift[1] *
-          motionScale;
-      mesh.position.z =
-        layer.position[2] +
-        Math.sin(elapsed * (layer.speed * 0.38) + index * 0.28) *
-          layer.drift[2] *
-          motionScale;
-      mesh.scale.set(layer.scale[0] * pulse, layer.scale[1] * pulse, layer.scale[2]);
+    anchorPosition.copy(baseTarget).add(anchorOffset);
+    cameraDirection.subVectors(camera.position, anchorPosition).normalize();
+    backdropPosition
+      .copy(anchorPosition)
+      .addScaledVector(cameraDirection, -backdrop.depthOffset);
 
-      const material = materialRefs.current[index];
-      if (material) {
-        material.opacity =
-          layer.opacity *
-          (0.988 + Math.sin(elapsed * (layer.speed * 0.9) + index * 0.42) * 0.018);
-      }
-    });
+    mesh.position.copy(backdropPosition);
+    mesh.quaternion.copy(camera.quaternion);
+
+    const viewportAspect = Math.max(size.width / Math.max(size.height, 1), 0.1);
+    const distanceToCamera = camera.position.distanceTo(backdropPosition);
+    const visibleHeight =
+      2 * Math.tan(MathUtils.degToRad(camera.fov) * 0.5) * distanceToCamera;
+    const visibleWidth = visibleHeight * viewportAspect;
+
+    mesh.scale.set(
+      visibleWidth * backdrop.overscan[0],
+      visibleHeight * backdrop.overscan[1],
+      1,
+    );
   });
 
   return (
-    <group>
-      {scene.background.texturedLayers.map((layer, index) => (
-        <mesh
-          key={layer.key}
-          frustumCulled={false}
-          position={toVectorTuple(layer.position)}
-          ref={(mesh) => {
-            layerRefs.current[index] = mesh;
-          }}
-          rotation={toVectorTuple(layer.rotation)}
-          scale={toVectorTuple(layer.scale)}
-        >
-          <planeGeometry args={[1, 1, 1, 1]} />
-          <meshBasicMaterial
-            ref={(material) => {
-              materialRefs.current[index] = material;
-            }}
-            blending={layer.blendMode === "additive" ? AdditiveBlending : NormalBlending}
-            color={layer.color}
-            depthWrite={false}
-            map={textures[index]}
-            opacity={layer.opacity}
-            transparent
-          />
-        </mesh>
-      ))}
-    </group>
+    <mesh
+      frustumCulled={false}
+      renderOrder={-20}
+      ref={meshRef}
+    >
+      <planeGeometry args={[1, 1, 1, 1]} />
+      <meshBasicMaterial
+        color={backdrop.tint}
+        depthWrite={false}
+        map={texture}
+        opacity={backdrop.opacity}
+        toneMapped={false}
+        transparent
+      />
+    </mesh>
   );
 }
 
@@ -598,20 +596,21 @@ function toLightformerScale(
   return [scale[0], scale[1], scale[2]] as [number, number, number];
 }
 
-function useAstronautShowcaseBackgroundTextures(scene: AstronautShowcaseSceneConfig) {
-  const textures = useTexture(
-    scene.background.texturedLayers.map((layer) => layer.textureUrl),
-  ) as Texture[];
-
+function useAstronautShowcaseMaterialBackdropTexture(textureUrl: string) {
+  const gl = useThree((state) => state.gl);
+  const texture = useTexture(textureUrl) as Texture;
   return useMemo(() => {
-    textures.forEach((texture) => {
-      texture.colorSpace = SRGBColorSpace;
-      texture.wrapS = ClampToEdgeWrapping;
-      texture.wrapT = ClampToEdgeWrapping;
-      texture.anisotropy = Math.max(texture.anisotropy, 8);
-      texture.needsUpdate = true;
-    });
+    const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
 
-    return textures;
-  }, [textures]);
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = ClampToEdgeWrapping;
+    texture.wrapT = ClampToEdgeWrapping;
+    texture.minFilter = LinearMipmapLinearFilter;
+    texture.magFilter = LinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = Math.max(texture.anisotropy, maxAnisotropy);
+    texture.needsUpdate = true;
+
+    return texture;
+  }, [gl, texture]);
 }
