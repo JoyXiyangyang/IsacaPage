@@ -580,24 +580,42 @@ button:hover {
   align-items: center;
   justify-content: center;
   gap: 0.95rem;
-  width: min(46rem, 62vw);
-  pointer-events: none;
+  width: min(54rem, 74vw);
+  pointer-events: auto;
   text-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
 }
 
 .showcase-pen__footer-bar-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 0.56rem;
-  letter-spacing: 0.18em;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(232, 235, 245, 0.68);
+  color: rgba(245, 247, 252, 0.82);
 }
 
 .showcase-pen__footer-bar-text--muted {
-  color: rgba(232, 235, 245, 0.46);
+  color: rgba(232, 235, 245, 0.72);
+}
+
+.showcase-pen__footer-bar-link {
+  pointer-events: auto;
+}
+
+.showcase-pen__footer-bar-text--with-icon {
+  gap: 0.46rem;
+}
+
+.showcase-pen__footer-record-icon {
+  width: 0.92rem;
+  height: 0.92rem;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
 .showcase-pen__viewport {
@@ -1369,7 +1387,7 @@ button:hover {
   }
 
   .showcase-pen__footer-bar {
-    width: min(40rem, 68vw);
+    width: min(48rem, 72vw);
   }
 
   .showcase-pen__card-wrap {

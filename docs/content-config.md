@@ -4,8 +4,8 @@
 
 - `src/config/site.ts`: 站点标题、SEO、主按钮文案。
 - `src/config/socials.ts`: 独立社交链接数据，可供其他入口复用。
-- `src/config/showcase.ts`: 第三屏全屏 showcase stage 的 section 文案、分组元数据、卡片数据、外链目标和程序化表皮配置。
-- `src/config/home.ts`: 首页 hero、astronautShowcase、curtainLoader、unsupported、narrative 的文案与结构。
+- `src/config/showcase.ts`: 第三屏全屏 showcase stage 的 section 文案、结构化页脚备案信息、分组元数据、卡片数据、外链目标和程序化表皮配置。
+- `src/config/home.ts`: 首页 hero、astronautShowcase、curtainLoader、unsupported、narrative、firewallShowcase 的文案与结构。
 - `src/config/hero-scene.ts`: Hero 3D 的地球纹理栈、柔雾星云背景层、软边星点与 streak sprite、模型路径、镜头、开场姿态、材质修复和构图。
 - `src/config/astronaut-scene.ts`: 宇航员插屏的双源 glTF 路径、胸像构图参数、Sketchfab viewer 校准输入、程序化环境反射、三灯布局、viewer-style 后期、tone mapping、阴影、动画就地化和双源材质合并 + lookdev profile 参数。
 - `src/config/motion.ts`: full 模式运行参数、Hero 分阶段 warmup / reveal / sleep-wake 节奏、幕布加载层倒计时 / 分片 / 上拉节奏、宇航员插屏的 sticky / reveal / camera drift token、第二屏桌面 keyart token，以及第三屏双轨 scanner stage token。
@@ -17,7 +17,7 @@
 - 外链和展示卡片统一走配置，方便未来接 CMS 或 API。
 - 首屏 3D 的资产路径、背景层、地球纹理、镜头、开场姿态、材质修复、宇航员材质 tuning 和构图优先调整 `src/config/hero-scene.ts`，不要把大段 magic numbers 留在组件里。
 - 宇航员插屏的人物文案优先调整 `homeConfig.astronautShowcase`；构图、相机距离、环境反射、动画起始相位、双源 glTF 路径、后期和局部灯光点位优先调整 `src/config/astronaut-scene.ts`。
-- Hero 的关键资源预热、prepared -> visible 接管、sleep-wake 阈值与 reveal 节奏优先调整 `src/config/motion.ts`，不要把时间常量散落在 section 或 three 组件里。
+- Hero 的关键资源预热、prepared -> mounted -> visible 接管、sleep-wake 阈值与 reveal 节奏优先调整 `src/config/motion.ts`，不要把时间常量散落在 section 或 three 组件里。
 - 幕布加载层的无障碍文案优先调整 `homeConfig.curtainLoader`；倒计时、分片数量、阶梯延迟和离场曲线优先调整 `motionConfig.curtainLoader`；当前视觉固定为冰白蓝轨道导航图，并通过 `app/globals.css` 中的五条连续切片实现。
 - 兼容性提示文案与浏览器建议优先调整 `src/config/home.ts`。
 - 第三屏 showcase stage 优先调整 `src/config/showcase.ts`；新增 `project / achievement / social` 卡片时，只补配置，不改页面结构。
@@ -90,7 +90,7 @@
   - `eyebrow`
   - `title`
   - `description`
-  - `footer.copyright / footer.record`
+  - `footer.copyright / footer.icpRecord / footer.publicSecurityRecord`
   - `defaultCtaLabels`
 - `showcaseConfig.groups` 负责卡片的分类标签元数据：
   - `id`
@@ -107,7 +107,7 @@
   - `social` 扩展字段：`platform / handle / metric`
 - 第三屏组件不会直接写死卡面图片或跳转目标，而是始终读 `showcaseConfig.items[*].surface` 与 `href / target`。
 - `layout` 继续存在，但只影响卡片文字排版和信息密度，不再承担主要视觉皮肤选择职责。
-- `motionConfig.hero` 现在额外负责 `sleepEnterMarginPx / wakeEnterMarginPx / wakeDebounceMs`，用来控制首页 Canvas 的 sleeping / warming 切换。`useHeroAssetReadiness` 也会按这套生命周期保留首次 warmup 结果，不再在离屏后重置。`motionConfig.curtainLoader` 负责 `minimumCountdownMs / countdownDecimals / panelProfiles[*].delayMs / panelProfiles[*].durationMs / panelProfiles[*].liftPercent / exitEasing`。`motionConfig.showcase` 负责第三屏的：
+- `motionConfig.hero` 现在额外负责 `astronautRevealDelayMs` 与 `sleepEnterMarginPx / wakeEnterMarginPx / wakeDebounceMs`，用来控制首页 Canvas 的 EVA 延后显示以及 sleeping / warming 切换。`useHeroAssetReadiness` 也会按这套生命周期保留首次 warmup 结果，不再在离屏后重置。`motionConfig.curtainLoader` 负责 `minimumCountdownMs / countdownDecimals / panelProfiles[*].delayMs / panelProfiles[*].durationMs / panelProfiles[*].liftPercent / exitEasing`。`motionConfig.showcase` 负责第三屏的：
   - `stageRevealRange`
   - `streamBaseSpeed`
   - `streamMinCruiseSpeed`

@@ -31,6 +31,7 @@ import type { HeroSceneConfig } from "@/src/config";
 
 type AstronautEvaRigProps = {
   currentSpinAxisRef: MutableRefObject<Vector3>;
+  mounted?: boolean;
   onReady?: () => void;
   scene: HeroSceneConfig;
   spinAngleRef: MutableRefObject<number>;
@@ -44,12 +45,13 @@ const TETHER_FALLBACK_AXIS = new Vector3(0, 0, 1);
 
 export function AstronautEvaRig({
   currentSpinAxisRef,
+  mounted = false,
   onReady,
   scene,
   spinAngleRef,
   visible,
 }: AstronautEvaRigProps) {
-  if (!scene.resources.full.astronaut) {
+  if (!mounted || !scene.resources.full.astronaut) {
     return null;
   }
 

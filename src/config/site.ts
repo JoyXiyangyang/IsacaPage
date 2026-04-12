@@ -19,7 +19,7 @@ export const siteConfig = {
     description:
       "别来爬我的网站。",
     keywords: ["个人主页"],
-    siteUrl: "https://example.com",
+    siteUrl: "https://isaca.run",
   },
   heroCta: {
     primary: {

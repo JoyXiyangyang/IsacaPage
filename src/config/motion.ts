@@ -3,15 +3,15 @@ type AxisVector3 = readonly [number, number, number];
 
 type PngLayerConfig = {
   id:
-    | "parallax0"
-    | "parallax1"
-    | "parallax2"
-    | "parallax3"
-    | "parallax4"
-    | "parallax5"
-    | "parallax6"
-    | "parallax7"
-    | "parallax8";
+  | "parallax0"
+  | "parallax1"
+  | "parallax2"
+  | "parallax3"
+  | "parallax4"
+  | "parallax5"
+  | "parallax6"
+  | "parallax7"
+  | "parallax8";
   image: string;
   speed: number;
   priority?: boolean;
@@ -179,6 +179,28 @@ type AstronautShowcaseMotionConfig = {
   };
 };
 
+type FirewallShowcaseMotionConfig = {
+  sectionHeightVh: number;
+  observerMarginPx: number;
+  revealRange: ProgressWindow;
+  holdRange: ProgressWindow;
+  exitRange: ProgressWindow;
+  dpr: readonly [number, number];
+  lifecycle: {
+    sleepEnterMarginPx: number;
+    wakeEnterMarginPx: number;
+  };
+  cameraLoop: {
+    cycleSeconds: number;
+    entryDamping: number;
+    stopDamping: number;
+    lateralAmplitude: number;
+    verticalAmplitude: number;
+    dollyAmplitude: number;
+    lookAtAmplitude: number;
+  };
+};
+
 type ShowcaseTrackDirection = -1 | 1;
 
 type ShowcaseTrackMotionConfig = {
@@ -244,6 +266,7 @@ export type MotionConfig = {
     assetReadinessTimeoutMs: number;
     backgroundRevealDelayMs: number;
     stationRevealDelayMs: number;
+    astronautRevealDelayMs: number;
     shuttleRevealDelayMs: number;
     effectsRevealDelayMs: number;
     sleepEnterMarginPx: number;
@@ -252,6 +275,7 @@ export type MotionConfig = {
   };
   curtainLoader: CurtainLoaderMotionConfig;
   astronautShowcase: AstronautShowcaseMotionConfig;
+  firewallShowcase: FirewallShowcaseMotionConfig;
   narrative: NarrativeMotionConfig;
   showcase: ShowcaseMotionConfig;
 };
@@ -267,6 +291,7 @@ export const motionConfig = {
     assetReadinessTimeoutMs: 5200,
     backgroundRevealDelayMs: 0,
     stationRevealDelayMs: 48,
+    astronautRevealDelayMs: 220,
     shuttleRevealDelayMs: 860,
     effectsRevealDelayMs: 1180,
     sleepEnterMarginPx: 96,
@@ -318,7 +343,7 @@ export const motionConfig = {
       recoverDamping: 5.2,
       velocitySmoothing: 15,
       fastSweepVelocity: 4.8,
-        fastSweepCooldownMs: 2800,
+      fastSweepCooldownMs: 2800,
       recoverWindowSeconds: 1.2,
       headZone: {
         x: [-0.54, 0.34],
@@ -359,20 +384,41 @@ export const motionConfig = {
       forwardLeanDeg: 1.8,
     },
     inspect: {
-        headDwellMs: 1100,
-        chestDwellMs: 1500,
-        lowVelocityThreshold: 0.9,
+      headDwellMs: 1100,
+      chestDwellMs: 1500,
+      lowVelocityThreshold: 0.9,
       enterDamping: 4.8,
       exitDamping: 3.2,
       passiveLeanDeg: 2.6,
     },
     gesture: {
       trackSuppression: 0.65,
-        minGapMs: 4200,
-        majorCooldownMs: 12000,
-        queueSize: 1,
-        idleMs: 8000,
-        sustainedInteractionMs: 7200,
+      minGapMs: 4200,
+      majorCooldownMs: 12000,
+      queueSize: 1,
+      idleMs: 8000,
+      sustainedInteractionMs: 7200,
+    },
+  },
+  firewallShowcase: {
+    sectionHeightVh: 180,
+    observerMarginPx: 320,
+    revealRange: [0.08, 0.22],
+    holdRange: [0.26, 0.74],
+    exitRange: [0.78, 0.92],
+    dpr: [0.9, 1.35],
+    lifecycle: {
+      sleepEnterMarginPx: 96,
+      wakeEnterMarginPx: 140,
+    },
+    cameraLoop: {
+      cycleSeconds: 20,
+      entryDamping: 3.6,
+      stopDamping: 5.4,
+      lateralAmplitude: 0.12,
+      verticalAmplitude: 0.05,
+      dollyAmplitude: 0.08,
+      lookAtAmplitude: 0.06,
     },
   },
   narrative: {

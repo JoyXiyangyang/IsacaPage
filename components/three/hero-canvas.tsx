@@ -40,6 +40,7 @@ export function HeroCanvas({
   scene,
 }: HeroCanvasProps) {
   const [stationVisible, setStationVisible] = useState(false);
+  const [astronautMounted, setAstronautMounted] = useState(false);
   const [astronautVisible, setAstronautVisible] = useState(false);
   const [effectsReady, setEffectsReady] = useState(false);
   const [introSettled, setIntroSettled] = useState(false);
@@ -66,6 +67,7 @@ export function HeroCanvas({
 
   useEffect(() => {
     setStationVisible(false);
+    setAstronautMounted(false);
     setAstronautVisible(false);
     setEffectsReady(false);
     setIntroSettled(false);
@@ -94,26 +96,39 @@ export function HeroCanvas({
   ]);
 
   useEffect(() => {
-    if (!stationVisible || !assetReadiness.astronautPrepared || !scene.resources.full.astronaut) {
+    if (!introSettled || !scene.resources.full.astronaut) {
       return;
     }
 
     markHeroProfile("astronaut:prepare-start");
+    startTransition(() => {
+      markHeroProfile("astronaut:mount-start");
+      setAstronautMounted(true);
+    });
+  }, [
+    introSettled,
+    scene.resources.full.astronaut,
+  ]);
+
+  useEffect(() => {
+    if (!astronautMounted || !assetReadiness.astronautPrepared || !scene.resources.full.astronaut) {
+      return;
+    }
+
     const timer = window.setTimeout(() => {
       startTransition(() => {
-        markHeroProfile("astronaut:mount-start");
         setAstronautVisible(true);
       });
-    }, scene.assets.astronaut.revealDelay);
+    }, motion.hero.astronautRevealDelayMs);
 
     return () => {
       window.clearTimeout(timer);
     };
   }, [
     assetReadiness.astronautPrepared,
-    scene.assets.astronaut.revealDelay,
+    astronautMounted,
+    motion.hero.astronautRevealDelayMs,
     scene.resources.full.astronaut,
-    stationVisible,
   ]);
 
   useEffect(() => {
@@ -203,6 +218,7 @@ export function HeroCanvas({
       >
         <HeroScene
           assetReadinessCallbacks={assetReadinessCallbacks}
+          astronautMounted={astronautMounted && scene.resources.full.astronaut}
           astronautVisible={astronautVisible && scene.resources.full.astronaut}
           effectsEnabled={bloomEnabled}
           progressiveIntro={progressiveIntro}

@@ -42,7 +42,15 @@ export type ShowcaseSectionConfig = {
   description: string;
   footer: {
     copyright: string;
-    record: string;
+    icpRecord: {
+      label: string;
+      href?: string;
+    };
+    publicSecurityRecord: {
+      label: string;
+      href?: string;
+      iconSrc: string;
+    };
   };
   defaultCtaLabels: Record<ShowcaseItemType, string>;
 };
@@ -102,8 +110,16 @@ export const showcaseConfig = {
     description:
       "代码折叠的生活切片。",
     footer: {
-      copyright: "© 2026 PERSONAL SHOWCASE / ALL RIGHTS RESERVED",
-      record: "备案信息 /  鄂ICP备2026011418号",
+      copyright: "© 2026 PERSONAL SHOWCASE ",
+      icpRecord: {
+        label: "ICP 备案 / 鄂ICP备2026011418号-2",
+        href: "https://beian.miit.gov.cn/#/Integrated/index",
+      },
+      publicSecurityRecord: {
+        label: "公安备案号 / 鄂公网安备42082202000117号",
+        href: "https://beian.mps.gov.cn/#/query/webSearch?code=42082202000117",
+        iconSrc: "/records/public-security-badge.png",
+      },
     },
     defaultCtaLabels: {
       project: "进入案例",
@@ -345,4 +361,3 @@ export const showcaseConfig = {
     },
   ],
 } as const satisfies ShowcaseConfig;
-

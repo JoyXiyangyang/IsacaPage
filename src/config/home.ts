@@ -6,6 +6,14 @@ export type AstronautShowcaseSectionConfig = {
   description: string;
 };
 
+export type FirewallShowcaseSectionConfig = {
+  id: string;
+  nextSectionId: string;
+  eyebrow: string;
+  title: string;
+  description: string;
+};
+
 export type HeroSectionConfig = {
   eyebrow: string;
   headline: string;
@@ -69,9 +77,9 @@ export const homeConfig = {
   astronautShowcase: {
     id: "astronaut-showcase",
     nextSectionId: "narrative-motion",
-    eyebrow: "JCASTILLO / HORROR GAME ASTRONAUT",
-    title: "把呼吸压进头盔，在黑场里停留一秒。",
-    description: "白甲、血迹、灯条与冷暖双边缘光，在下一段故事开始前先把人物立住。",
+    eyebrow: "修补匠 / 偶尔切断连接",
+    title: "接纳生活的不完美。",
+    description: "释放进无声的夜幕。",
   },
   curtainLoader: {
     ariaLabel: "首页幕布加载中",
@@ -107,10 +115,17 @@ export const homeConfig = {
   },
   narrative: {
     id: "narrative-motion",
-    nextSectionId: "projects-showcase",
+    nextSectionId: "firewall-showcase",
     eyebrow: "智能体 / 学不会看落日",
     headline: "任由晚风清空昨日的冗余，把沉重的执念，尽数还给落日。",
-    exitHint: "往下滑，看看我的项目与社交。",
+    exitHint: "往下翻阅，看看我的造物与灵感。",
+  },
+  firewallShowcase: {
+    id: "firewall-showcase",
+    nextSectionId: "projects-showcase",
+    eyebrow: "渲染器 / 描摹不出烟火",
+    title: "从复杂的逻辑树中短暂抽身，让真实旷野的风，吹散堆栈里的执念。",
+    description: "往下滑，看看我的项目与社交。",
   },
 } as const satisfies {
   hero: HeroSectionConfig;
@@ -118,4 +133,5 @@ export const homeConfig = {
   curtainLoader: HomeCurtainLoaderConfig;
   unsupported: UnsupportedHomeConfig;
   narrative: NarrativeSectionConfig;
+  firewallShowcase: FirewallShowcaseSectionConfig;
 };

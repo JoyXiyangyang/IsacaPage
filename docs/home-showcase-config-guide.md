@@ -16,7 +16,9 @@
 - `src/config/home.ts`
   - 首页 Hero 主文案。
   - 首页 unsupported gate 文案。
-  - 第二屏 narrative 文案。
+  - 第二屏宇航员插屏文案。
+  - 第四屏 Firewall 展示页文案。
+  - narrative 过渡页文案。
   - 第一屏海报式站点文字标识 `hero.nav.label / hero.nav.name`。
 - `src/config/hero-scene.ts`
   - 第一屏右上角场景标签 `heroSceneConfig.sceneLabel`，例如当前的 `Orbital Poster Hero`。
@@ -154,8 +156,10 @@
   - 中央信息条的后半段说明。
 - `footer.copyright`
   - 底部页脚左侧文字。
-- `footer.record`
-  - 底部页脚右侧备案占位文字。
+- `footer.icpRecord`
+  - ICP 备案信息，可选链接。
+- `footer.publicSecurityRecord`
+  - 公安备案信息、可选链接和图标资源。
 - `defaultCtaLabels`
   - 第三屏卡片默认 CTA 文案。
   - 当某张卡片没写 `ctaLabel` 时，会按 `item.type` 回退到这里：

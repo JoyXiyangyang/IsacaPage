@@ -216,7 +216,6 @@ export type HeroSceneConfig = {
       };
       hiddenNodeNames?: readonly string[];
       hiddenMaterialNames?: readonly string[];
-      revealDelay: number;
       tether: {
         controlOffsetA: readonly [number, number, number];
         controlOffsetB: readonly [number, number, number];
@@ -505,7 +504,6 @@ export const heroSceneConfig = {
         detailLightIntensity: 3.45,
         detailLightDistance: 3.7,
       },
-      revealDelay: 220,
       tether: {
         controlOffsetA: [0.28, 0.18, 0.34],
         controlOffsetB: [-0.12, -0.02, -0.16],

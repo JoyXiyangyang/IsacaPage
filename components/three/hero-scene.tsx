@@ -26,6 +26,7 @@ import type { HeroSceneConfig } from "@/src/config";
 
 type HeroSceneProps = {
   assetReadinessCallbacks: HeroAssetReadinessCallbacks;
+  astronautMounted?: boolean;
   astronautVisible?: boolean;
   effectsEnabled?: boolean;
   progressiveIntro?: boolean;
@@ -40,6 +41,7 @@ type BackgroundSpriteTextures = {
 
 export function HeroScene({
   assetReadinessCallbacks,
+  astronautMounted = false,
   astronautVisible = false,
   effectsEnabled = false,
   progressiveIntro = false,
@@ -68,6 +70,7 @@ export function HeroScene({
         scene={scene}
       />
       <HeroFleetLayout
+        astronautMounted={astronautMounted}
         astronautVisible={astronautVisible}
         onAstronautReady={assetReadinessCallbacks.onAstronautPrepared}
         onStationHiddenMountReady={assetReadinessCallbacks.onStationPrepared}
@@ -113,12 +116,14 @@ function BackgroundLayerStack({
 }
 
 function HeroFleetLayout({
+  astronautMounted,
   astronautVisible,
   onAstronautReady,
   onStationHiddenMountReady,
   scene,
   stationVisible,
 }: {
+  astronautMounted: boolean;
   astronautVisible: boolean;
   onAstronautReady?: () => void;
   onStationHiddenMountReady?: () => void;
@@ -162,6 +167,7 @@ function HeroFleetLayout({
   return (
     <group ref={groupRef} position={[0.82, 0.10, 0]}>
       <StationHeroRig
+        astronautMounted={astronautMounted}
         astronautVisible={astronautVisible}
         onAstronautReady={onAstronautReady}
         onHiddenMountReady={onStationHiddenMountReady}

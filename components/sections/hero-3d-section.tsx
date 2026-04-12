@@ -39,7 +39,6 @@ export function Hero3DSection({
     });
   const heroReady =
     mainReady &&
-    assetReadiness.astronautPrepared &&
     assetReadiness.backgroundReady &&
     assetReadiness.planetReady &&
     assetReadiness.stationPrepared;

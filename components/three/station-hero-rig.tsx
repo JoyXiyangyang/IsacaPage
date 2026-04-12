@@ -30,6 +30,7 @@ import { markHeroProfile } from "@/lib/hero-profiler";
 import type { HeroSceneConfig } from "@/src/config";
 
 type StationHeroRigProps = {
+  astronautMounted?: boolean;
   astronautVisible?: boolean;
   onAstronautReady?: () => void;
   onHiddenMountReady?: () => void;
@@ -43,6 +44,7 @@ type StationSurfaceTextures = {
 };
 
 export function StationHeroRig({
+  astronautMounted = false,
   astronautVisible = false,
   onAstronautReady,
   onHiddenMountReady,
@@ -56,6 +58,7 @@ export function StationHeroRig({
   return (
     <Suspense fallback={null}>
       <StationFull
+        astronautMounted={astronautMounted}
         astronautVisible={astronautVisible}
         onAstronautReady={onAstronautReady}
         onHiddenMountReady={onHiddenMountReady}
@@ -67,12 +70,14 @@ export function StationHeroRig({
 }
 
 function StationFull({
+  astronautMounted,
   astronautVisible,
   onAstronautReady,
   onHiddenMountReady,
   scene,
   visible,
 }: {
+  astronautMounted: boolean;
   astronautVisible: boolean;
   onAstronautReady?: () => void;
   onHiddenMountReady?: () => void;
@@ -180,6 +185,7 @@ function StationFull({
       </group>
       <AstronautEvaRig
         currentSpinAxisRef={currentSpinAxisRef}
+        mounted={astronautMounted}
         onReady={onAstronautReady}
         scene={scene}
         spinAngleRef={spinAngleRef}

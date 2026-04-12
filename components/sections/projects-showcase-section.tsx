@@ -7,6 +7,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { useEffect, useMemo, useRef } from "react";
+import Image from "next/image";
 
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { useSectionScrollProgress } from "@/hooks/use-section-scroll-progress";
@@ -95,6 +96,59 @@ function normalizeCodeToken(value: string) {
   return value.replace(/\s+/g, " ").trim();
 }
 
+type FooterRecordConfig = ShowcaseConfig["section"]["footer"]["icpRecord"];
+type FooterRecordWithIconConfig =
+  ShowcaseConfig["section"]["footer"]["publicSecurityRecord"];
+
+function ShowcaseFooterRecordItem({
+  iconSrc,
+  muted = false,
+  record,
+}: {
+  iconSrc?: string;
+  muted?: boolean;
+  record: FooterRecordConfig | FooterRecordWithIconConfig;
+}) {
+  const className = [
+    "showcase-pen__footer-bar-text",
+    muted ? "showcase-pen__footer-bar-text--muted" : "",
+    record.href ? "showcase-pen__footer-bar-link" : "",
+    iconSrc ? "showcase-pen__footer-bar-text--with-icon" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const content = (
+    <>
+      {iconSrc ? (
+        <Image
+          alt=""
+          aria-hidden="true"
+          className="showcase-pen__footer-record-icon"
+          src={iconSrc}
+          height={16}
+          width={16}
+        />
+      ) : null}
+      <span>{record.label}</span>
+    </>
+  );
+
+  if (record.href) {
+    return (
+      <a
+        className={className}
+        href={record.href}
+        rel="noreferrer"
+        target="_blank"
+      >
+        {content}
+      </a>
+    );
+  }
+
+  return <span className={className}>{content}</span>;
+}
 
 function resolveCardBrand(item: ShowcaseItem, group: ShowcaseGroupConfig | undefined) {
   if (item.type === "social") {
@@ -470,15 +524,22 @@ export function ProjectsShowcaseSection({
 
       <div
         className="showcase-pen__footer-bar"
-        aria-label={`${showcase.section.footer.copyright} ${showcase.section.footer.record}`}
+        aria-label={`${showcase.section.footer.copyright} ${showcase.section.footer.icpRecord.label} ${showcase.section.footer.publicSecurityRecord.label}`}
       >
         <span className="showcase-pen__footer-bar-text">
           {showcase.section.footer.copyright}
         </span>
         <span className="showcase-pen__footer-bar-divider" aria-hidden="true" />
-        <span className="showcase-pen__footer-bar-text showcase-pen__footer-bar-text--muted">
-          {showcase.section.footer.record}
-        </span>
+        <ShowcaseFooterRecordItem
+          muted
+          record={showcase.section.footer.icpRecord}
+        />
+        <span className="showcase-pen__footer-bar-divider" aria-hidden="true" />
+        <ShowcaseFooterRecordItem
+          iconSrc={showcase.section.footer.publicSecurityRecord.iconSrc}
+          muted
+          record={showcase.section.footer.publicSecurityRecord}
+        />
       </div>
 
       <div ref={viewportRef} className="showcase-pen__viewport">

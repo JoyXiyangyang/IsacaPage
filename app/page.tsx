@@ -1,5 +1,6 @@
 import {
   astronautSceneConfig,
+  firewallSceneConfig,
   heroSceneConfig,
   homeConfig,
   motionConfig,
@@ -12,6 +13,8 @@ export default function Home() {
     <HomePageGate
       astronautScene={astronautSceneConfig}
       astronautShowcase={homeConfig.astronautShowcase}
+      firewallScene={firewallSceneConfig}
+      firewallShowcase={homeConfig.firewallShowcase}
       hero={homeConfig.hero}
       curtainLoader={homeConfig.curtainLoader}
       unsupported={homeConfig.unsupported}
