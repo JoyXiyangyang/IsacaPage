@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useRef } from "react";
-import { PerspectiveCamera, useTexture } from "@react-three/drei";
+import { PerspectiveCamera, useGLTF, useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import {
@@ -23,6 +23,13 @@ import { PlanetBackdrop } from "@/components/three/planet-backdrop";
 import { StationHeroRig } from "@/components/three/station-hero-rig";
 import type { HeroAssetReadinessCallbacks } from "@/hooks/use-hero-asset-readiness";
 import type { HeroSceneConfig } from "@/src/config";
+
+const DEFAULT_HERO_STATION_MODEL_URL = "/optimized/models/hero/gateway-core.gltf";
+const DEFAULT_HERO_ASTRONAUT_MODEL_URL =
+  "/optimized/models/hero/astronaut-eva-realistic.glb";
+
+useGLTF.preload(DEFAULT_HERO_STATION_MODEL_URL);
+useGLTF.preload(DEFAULT_HERO_ASTRONAUT_MODEL_URL);
 
 type HeroSceneProps = {
   assetReadinessCallbacks: HeroAssetReadinessCallbacks;

@@ -2,6 +2,7 @@
 
 import { RefObject, useEffect, useState } from "react";
 
+import { markScenePerformance } from "@/lib/scene-performance";
 import type { MotionConfig } from "@/src/config";
 
 export type AstronautShowcaseLifecycleState = "active" | "sleeping";
@@ -37,6 +38,14 @@ export function useAstronautShowcaseLifecycle(
     const commit = (next: AstronautShowcaseLifecycleState) => {
       if (next === currentState) {
         return;
+      }
+
+      if (currentState === "sleeping" && next === "active") {
+        markScenePerformance("astronaut", "wake-start");
+      }
+
+      if (currentState === "active" && next === "sleeping") {
+        markScenePerformance("astronaut", "sleep-start");
       }
 
       currentState = next;

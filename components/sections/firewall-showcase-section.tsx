@@ -124,22 +124,22 @@ export function FirewallShowcaseSection({
         ) : null}
 
         <header
-          className="pointer-events-none absolute left-[clamp(1.4rem,4.6vw,4.6rem)] top-[clamp(1.6rem,6vh,3.6rem)] z-20 max-w-[min(24rem,26vw)] text-left will-change-transform"
+          className="pointer-events-none absolute left-[clamp(1.4rem,4.6vw,4.6rem)] top-[clamp(1.6rem,6vh,3.6rem)] z-20 max-w-[min(25rem,28vw)] text-left will-change-transform"
           style={{
             opacity: copyOpacity,
             transform: `translate3d(0, ${copyTranslateY}px, 0)`,
           }}
         >
           <p
-            className="text-[0.7rem] uppercase tracking-[0.32em] text-white/58"
+            className="editorial-kicker text-white/56"
             style={{ opacity: eyebrowOpacity }}
           >
             {section.eyebrow}
           </p>
-          <h2 className="mt-3 text-balance text-[clamp(2rem,3.1vw,3.3rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-white/96">
+          <h2 className="editorial-title editorial-title-section mt-3 max-w-[12.5ch] text-white/95">
             {section.title}
           </h2>
-          <p className="mt-4 max-w-[18rem] text-sm leading-7 text-white/66">
+          <p className="editorial-body mt-4 max-w-[19rem] text-white/68">
             {section.description}
           </p>
         </header>

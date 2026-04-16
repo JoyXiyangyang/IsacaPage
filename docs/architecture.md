@@ -65,6 +65,19 @@
   - 宇航员插屏的 motion token 现在还包含 `lifecycle.sleepEnterMarginPx / wakeEnterMarginPx`，只用于第二屏离屏休眠和回屏恢复，不参与 Hero 的四态资源预算。
   - Firewall 展示页的 motion token 额外包含 `lifecycle` 和 `cameraLoop`，前者只做离屏休眠，后者只控制自动镜头的循环幅度、周期与停止/恢复阻尼。
 
+## 性能策略
+
+- 运行时优先读取 `public/optimized/` 下的优化产物；原始源资源继续保留在 `public/` 供离线优化脚本再生成。
+- Hero / Astronaut / Firewall 三个重场景都带开发态性能打点：
+  - Hero 通过 `lib/hero-profiler.ts` 记录首屏准备与 reveal 节点
+  - Astronaut / Firewall 通过 `lib/scene-performance.ts` 记录场景准备耗时与 sleeping -> active 恢复耗时
+- Astronaut 与 Firewall 的 prepared asset 现在都使用模块级缓存：
+  - 首次准备完成后缓存 scene、材质调优、绑定与构图结果
+  - section 进入 sleeping 后只停渲染
+  - section 唤醒时直接复用缓存，不重复深准备
+- Projects 页的 scanner / 粒子 / 双轨控制器只在 section active 区间运行，离屏后销毁，避免后台持续占用 CPU。
+- Narrative 页继续保留现有分层和滚动效果，但运行时默认读取优化后的 PNG 产物，不改变层数和速度栈。
+
 ## 第三屏资产策略
 
 - 第三屏当前不读取 `public/showcase/` 之类的外部卡面目录。

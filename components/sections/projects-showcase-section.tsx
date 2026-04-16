@@ -308,6 +308,10 @@ export function ProjectsShowcaseSection({
   };
 
   useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+
     const viewport = viewportRef.current;
     const particleCanvas = particleCanvasRef.current;
     const scannerCanvas = scannerCanvasRef.current;
@@ -399,7 +403,7 @@ export function ProjectsShowcaseSection({
         controllerStore[track.id] = null;
       });
     };
-  }, [initialSnapshots, motion.showcase, reducedMotion, trackLanes]);
+  }, [initialSnapshots, isActive, motion.showcase, reducedMotion, trackLanes]);
 
   const handlePointerDown =
     (trackId: string) => (event: ReactPointerEvent<HTMLDivElement>) => {

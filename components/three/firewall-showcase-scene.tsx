@@ -26,6 +26,8 @@ import {
   type Mesh,
 } from "three";
 
+import { logThreeDiagnostic } from "@/lib/dev-diagnostics";
+import { markScenePerformance, measureScenePerformance } from "@/lib/scene-performance";
 import type { FirewallShowcaseSceneConfig, MotionConfig } from "@/src/config";
 
 type FirewallShowcaseSceneProps = {
@@ -50,7 +52,8 @@ type PreparedFirewallShowcaseAsset = {
 };
 
 const DEFAULT_FIREWALL_MODEL_URL =
-  "/models/firewall/8609caf1cd8c452eb7b6d4ca4228fcd0_Textured.gltf";
+  "/optimized/models/firewall/8609caf1cd8c452eb7b6d4ca4228fcd0_Textured.gltf";
+const preparedFirewallAssetCache = new Map<string, PreparedFirewallShowcaseAsset>();
 
 useGLTF.preload(DEFAULT_FIREWALL_MODEL_URL);
 
@@ -92,7 +95,7 @@ export function FirewallShowcaseScene({
     }
 
     framingSummaryRef.current = summary;
-    console.info("Firewall framing summary", {
+    logThreeDiagnostic("info", "Firewall framing summary", {
       compositionBaseCameraPosition: toRoundedTriplet(
         preparedAsset.compositionBaseCameraPosition,
       ),
@@ -316,12 +319,28 @@ function usePreparedFirewallShowcaseAsset(scene: FirewallShowcaseSceneConfig) {
   const gltf = useGLTF(scene.model.url) as { scene: Group };
 
   return useMemo(() => {
-    return prepareFirewallShowcaseAsset(
+    const cacheKey = createPreparedFirewallAssetCacheKey(scene, aspect);
+    const cachedAsset = preparedFirewallAssetCache.get(cacheKey);
+    if (cachedAsset) {
+      return cachedAsset;
+    }
+
+    markScenePerformance("firewall", "prepare-start");
+    const preparedAsset = prepareFirewallShowcaseAsset(
       gltf.scene,
       scene,
       gl.capabilities.getMaxAnisotropy(),
       aspect,
     );
+    preparedFirewallAssetCache.set(cacheKey, preparedAsset);
+    markScenePerformance("firewall", "prepare-ready");
+    measureScenePerformance(
+      "firewall",
+      "prepare-duration",
+      "prepare-start",
+      "prepare-ready",
+    );
+    return preparedAsset;
   }, [aspect, gl, gltf.scene, scene]);
 }
 
@@ -560,3 +579,13 @@ function toVectorTuple(vector: readonly [number, number, number]) {
   return [vector[0], vector[1], vector[2]] as [number, number, number];
 }
 
+function createPreparedFirewallAssetCacheKey(
+  scene: FirewallShowcaseSceneConfig,
+  aspect: number,
+) {
+  return JSON.stringify({
+    aspect: Number(aspect.toFixed(4)),
+    model: scene.model,
+    lights: scene.lights,
+  });
+}

@@ -29,6 +29,8 @@ import {
 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
+import { logThreeDiagnostic } from "@/lib/dev-diagnostics";
+import { markScenePerformance, measureScenePerformance } from "@/lib/scene-performance";
 import {
   stepAstronautInteractionState,
   useAstronautInteractionState,
@@ -69,6 +71,11 @@ const PORTRAIT_FRAME_NODE_NAMES = {
   rightShoulder: "mixamorig:RightShoulder_031",
 } as const;
 const DEFAULT_VIEWPORT_ASPECT = 16 / 9;
+const DEFAULT_ASTRONAUT_BINDING_URL =
+  "/optimized/models/astronaut/d6ac4001ad4f45aeab498bdde1b7ec5f.gltf";
+const DEFAULT_ASTRONAUT_TEXTURED_URL =
+  "/optimized/models/astronaut/d6ac4001ad4f45aeab498bdde1b7ec5f_Textured.gltf";
+const preparedAstronautAssetCache = new Map<string, PreparedAstronautAsset>();
 
 type AstronautShowcaseRigProps = {
   motion: MotionConfig["astronautShowcase"];
@@ -289,6 +296,9 @@ export type PreparedAstronautAsset = {
   sanitizedAnimations: AnimationClip[];
 };
 
+useGLTF.preload(DEFAULT_ASTRONAUT_BINDING_URL);
+useGLTF.preload(DEFAULT_ASTRONAUT_TEXTURED_URL);
+
 export function usePreparedAstronautAsset(scene: AstronautShowcaseSceneConfig) {
   const bindingGltf = useGLTF(scene.model.bindingUrl) as LoadedAstronautGLTF;
   const texturedGltf = useGLTF(scene.model.texturedUrl) as LoadedAstronautGLTF;
@@ -298,12 +308,28 @@ export function usePreparedAstronautAsset(scene: AstronautShowcaseSceneConfig) {
   const texturedMaterials = use(texturedMaterialsPromise);
 
   return useMemo(() => {
-    return prepareAstronautAsset(
+    const cacheKey = createPreparedAstronautAssetCacheKey(scene);
+    const cachedAsset = preparedAstronautAssetCache.get(cacheKey);
+    if (cachedAsset) {
+      return cachedAsset;
+    }
+
+    markScenePerformance("astronaut", "prepare-start");
+    const preparedAsset = prepareAstronautAsset(
       bindingGltf.scene,
       texturedMaterials,
       bindingGltf.animations,
       scene,
     );
+    preparedAstronautAssetCache.set(cacheKey, preparedAsset);
+    markScenePerformance("astronaut", "prepare-ready");
+    measureScenePerformance(
+      "astronaut",
+      "prepare-duration",
+      "prepare-start",
+      "prepare-ready",
+    );
+    return preparedAsset;
   }, [bindingGltf.animations, bindingGltf.scene, scene, texturedMaterials]);
 }
 
@@ -388,7 +414,7 @@ export function AstronautShowcaseRig({
 
       if (process.env.NODE_ENV !== "production" && !mixerDiagnosticLoggedRef.current) {
         mixerDiagnosticLoggedRef.current = true;
-        console.warn("Astronaut explicit mixer missing base clip", {
+        logThreeDiagnostic("warn", "Astronaut explicit mixer missing base clip", {
           configuredClipName: scene.model.animation.clipName,
           availableClipNames: preparedAsset.sanitizedAnimations.map((candidate) => {
             return candidate.name;
@@ -420,7 +446,7 @@ export function AstronautShowcaseRig({
 
     if (process.env.NODE_ENV !== "production" && !mixerDiagnosticLoggedRef.current) {
       mixerDiagnosticLoggedRef.current = true;
-      console.info("Astronaut explicit mixer ready", {
+      logThreeDiagnostic("info", "Astronaut explicit mixer ready", {
         clipName: resolvedBaseClip.clipName,
         mixerReady: true,
         timeScale: scene.model.animation.timeScale,
@@ -461,7 +487,7 @@ export function AstronautShowcaseRig({
 
     interactionBindingSummaryLoggedRef.current = true;
 
-    console.info("Astronaut interaction binding summary", {
+    logThreeDiagnostic("info", "Astronaut interaction binding summary", {
       fallbackOnlyNodes: preparedAsset.interactionBindingSummary.fallbackOnlyNodes,
       missingNodes: preparedAsset.interactionBindingSummary.missingNodes,
       resolutionSources: preparedAsset.interactionBindingSummary.resolutionSources,
@@ -472,7 +498,8 @@ export function AstronautShowcaseRig({
       preparedAsset.interactionBindingSummary.missingNodes.length > 0 ||
       preparedAsset.interactionBindingSummary.fallbackOnlyNodes.length > 0
     ) {
-      console.warn(
+      logThreeDiagnostic(
+        "warn",
         "Astronaut interaction binding missing nodes",
         preparedAsset.interactionBindingSummary,
       );
@@ -493,14 +520,14 @@ export function AstronautShowcaseRig({
       scene,
     );
 
-    console.info("Astronaut interaction binding audit", bindingAudit);
+    logThreeDiagnostic("info", "Astronaut interaction binding audit", bindingAudit);
 
     const degradedEntries = bindingAudit.entries.filter((entry) => {
       return entry.classification !== "visibleSkinnedBone";
     });
 
     if (degradedEntries.length > 0) {
-      console.warn("Astronaut interaction binding degraded", degradedEntries);
+      logThreeDiagnostic("warn", "Astronaut interaction binding degraded", degradedEntries);
     }
   }, [preparedAsset, scene]);
 
@@ -607,7 +634,7 @@ export function AstronautShowcaseRig({
       !pointerEnterDiagnosticLoggedRef.current
     ) {
       pointerEnterDiagnosticLoggedRef.current = true;
-      console.info("Astronaut pointer interaction entered", {
+      logThreeDiagnostic("info", "Astronaut pointer interaction entered", {
         raw: pointerSnapshot.raw.toArray(),
         smoothed: pointerSnapshot.smoothed.toArray(),
         stageUv: pointerSnapshot.stageUv.toArray(),
@@ -619,7 +646,7 @@ export function AstronautShowcaseRig({
       !pointerTrackDiagnosticLoggedRef.current
     ) {
       pointerTrackDiagnosticLoggedRef.current = true;
-      console.info("Astronaut pointer track sample", {
+      logThreeDiagnostic("info", "Astronaut pointer track sample", {
         smoothed: pointerSnapshot.smoothed.toArray(),
       });
     }
@@ -675,7 +702,7 @@ export function AstronautShowcaseRig({
 
       if (!runtimeTargetSummaryLoggedRef.current) {
         runtimeTargetSummaryLoggedRef.current = true;
-        console.info("Astronaut runtime portrait target", {
+        logThreeDiagnostic("info", "Astronaut runtime portrait target", {
           portraitBaseTarget: preparedAsset.portraitState.portraitBaseTarget.toArray(),
           runtimePortraitTarget: runtimePortraitTarget.toArray(),
           runtimeTargetDelta: runtimePortraitTargetDelta.toArray(),
@@ -685,7 +712,7 @@ export function AstronautShowcaseRig({
 
       if (runtimeTargetDeltaY < -0.08 && !runtimeBustLockWarnedRef.current) {
         runtimeBustLockWarnedRef.current = true;
-        console.warn("Astronaut runtime bust lock drifted below portrait solver", {
+        logThreeDiagnostic("warn", "Astronaut runtime bust lock drifted below portrait solver", {
           portraitBaseTarget: preparedAsset.portraitState.portraitBaseTarget.toArray(),
           runtimePortraitTarget: runtimePortraitTarget.toArray(),
           runtimeTargetDeltaY,
@@ -2040,5 +2067,20 @@ function applyTextureColorSpace(
     texture.anisotropy = anisotropy;
     texture.colorSpace = NoColorSpace;
     texture.needsUpdate = true;
+  });
+}
+
+function createPreparedAstronautAssetCacheKey(scene: AstronautShowcaseSceneConfig) {
+  return JSON.stringify({
+    sceneLabel: scene.sceneLabel,
+    camera: scene.camera,
+    model: {
+      animation: scene.model.animation,
+      bindingUrl: scene.model.bindingUrl,
+      interactionNodes: scene.model.interactionNodes,
+      materials: scene.model.materials,
+      texturedUrl: scene.model.texturedUrl,
+    },
+    stage: scene.stage,
   });
 }

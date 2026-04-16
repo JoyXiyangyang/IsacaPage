@@ -6,6 +6,8 @@ import { ACESFilmicToneMapping, NoToneMapping } from "three";
 
 import { AstronautShowcaseScene } from "@/components/three/astronaut-showcase-scene";
 import type { AstronautShowcaseLifecycleState } from "@/hooks/use-astronaut-showcase-lifecycle";
+import { logThreeDiagnostic } from "@/lib/dev-diagnostics";
+import { markScenePerformance, measureScenePerformance } from "@/lib/scene-performance";
 import {
   resolveAstronautPortraitCameraDistance,
   type PreparedAstronautPortraitState,
@@ -38,6 +40,7 @@ export function AstronautShowcaseCanvas({
     typeof document === "undefined" ? true : !document.hidden,
   );
   const activitySummaryRef = useRef<string | null>(null);
+  const wakeMeasuredRef = useRef(false);
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -64,24 +67,32 @@ export function AstronautShowcaseCanvas({
       : "never";
 
   useEffect(() => {
-    if (process.env.NODE_ENV === "production") {
+    const summary = [lifecycle, frameloop, tabVisible ? "visible" : "hidden"].join("::");
+
+    if (activitySummaryRef.current !== summary) {
+      activitySummaryRef.current = summary;
+      logThreeDiagnostic("info", "Astronaut canvas activity", {
+        frameloop,
+        lifecycle,
+        tabVisible,
+      });
+    }
+
+    if (lifecycle === "sleeping") {
+      wakeMeasuredRef.current = false;
       return;
     }
 
-    const summary = [lifecycle, frameloop, tabVisible ? "visible" : "hidden"].join(
-      "::",
-    );
-
-    if (activitySummaryRef.current === summary) {
-      return;
+    if (tabVisible && !wakeMeasuredRef.current) {
+      markScenePerformance("astronaut", "wake-ready");
+      measureScenePerformance(
+        "astronaut",
+        "wake-duration",
+        "wake-start",
+        "wake-ready",
+      );
+      wakeMeasuredRef.current = true;
     }
-
-    activitySummaryRef.current = summary;
-    console.info("Astronaut canvas activity", {
-      frameloop,
-      lifecycle,
-      tabVisible,
-    });
   }, [frameloop, lifecycle, tabVisible]);
 
   return (
@@ -130,7 +141,7 @@ function AstronautShowcaseCanvasInner({
   }, [preparedAsset, scene]);
 
   useEffect(() => {
-    if (!preparedAsset || process.env.NODE_ENV === "production") {
+    if (!preparedAsset) {
       return;
     }
 
@@ -195,16 +206,16 @@ function AstronautShowcaseCanvasInner({
 
     loggedSummaryRef.current = summaryKey;
 
-    console.info("Astronaut material binding summary", {
+    logThreeDiagnostic("info", "Astronaut material binding summary", {
       bindingDiagnostics: preparedAsset.materialBindingSummary.bindingDiagnostics,
       meshDiagnostics: preparedAsset.materialBindingSummary.meshDiagnostics,
       missingMeshes: preparedAsset.materialBindingSummary.missingMeshes,
       readyMeshes: preparedAsset.materialBindingSummary.readyMeshes,
       totalMeshes: preparedAsset.materialBindingSummary.totalMeshes,
     });
-    console.info("Astronaut material lookdev summary", preparedAsset.materialLookdevSummary);
-    console.info("Astronaut material source summary", preparedAsset.materialSourceSummary);
-    console.info("Astronaut portrait binding summary", {
+    logThreeDiagnostic("info", "Astronaut material lookdev summary", preparedAsset.materialLookdevSummary);
+    logThreeDiagnostic("info", "Astronaut material source summary", preparedAsset.materialSourceSummary);
+    logThreeDiagnostic("info", "Astronaut portrait binding summary", {
       autoFitDistance: preparedAsset.portraitState.autoFitDistance,
       missingFocusNodes: preparedAsset.portraitBindingSummary.missingFocusNodes,
       missingFrameNodes: preparedAsset.portraitBindingSummary.missingFrameNodes,
@@ -221,7 +232,8 @@ function AstronautShowcaseCanvasInner({
     });
 
     if (preparedAsset.materialBindingSummary.missingMeshes.length > 0) {
-      console.warn(
+      logThreeDiagnostic(
+        "warn",
         "Astronaut material binding missing meshes",
         preparedAsset.materialBindingSummary.missingMeshes,
       );
@@ -232,14 +244,16 @@ function AstronautShowcaseCanvasInner({
     });
 
     if (missingLookdevProfiles.length > 0) {
-      console.warn(
+      logThreeDiagnostic(
+        "warn",
         "Astronaut material lookdev profiles missing materials",
         missingLookdevProfiles,
       );
     }
 
     if (preparedAsset.portraitBindingSummary.skeletonBoneCount === 0) {
-      console.warn(
+      logThreeDiagnostic(
+        "warn",
         "Astronaut portrait binding fell back to scene lookup because no skeleton bones were discovered",
         preparedAsset.portraitBindingSummary,
       );
@@ -249,7 +263,7 @@ function AstronautShowcaseCanvasInner({
       preparedAsset.portraitBindingSummary.missingFocusNodes.length > 0 ||
       preparedAsset.portraitBindingSummary.missingFrameNodes.length > 0
     ) {
-      console.warn("Astronaut portrait binding missing nodes", preparedAsset.portraitBindingSummary);
+      logThreeDiagnostic("warn", "Astronaut portrait binding missing nodes", preparedAsset.portraitBindingSummary);
     }
   }, [preparedAsset]);
 
@@ -327,10 +341,6 @@ function AstronautShowcaseRendererSettings({
   }, [gl, scene.rendering.toneMappingExposure, scene.rendering.toneMappingMode]);
 
   useEffect(() => {
-    if (process.env.NODE_ENV === "production") {
-      return;
-    }
-
     const summaryKey = [
       scene.rendering.toneMappingMode,
       gl.toneMapping,
@@ -354,7 +364,7 @@ function AstronautShowcaseRendererSettings({
 
     loggedSummaryRef.current = summaryKey;
 
-    console.info("Astronaut renderer summary", {
+    logThreeDiagnostic("info", "Astronaut renderer summary", {
       bloomIntensity: scene.postprocessing.bloomIntensity,
       bloomLuminanceThreshold: scene.postprocessing.bloomLuminanceThreshold,
       distortionEnabled: scene.rendering.distortion.enabled,

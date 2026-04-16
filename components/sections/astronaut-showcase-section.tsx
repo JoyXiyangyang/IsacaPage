@@ -172,22 +172,22 @@ export function AstronautShowcaseSection({
         />
 
         <header
-          className="pointer-events-none absolute right-[clamp(1.5rem,5vw,4.8rem)] top-[clamp(1.6rem,6vh,3.5rem)] z-20 max-w-[min(22rem,27vw)] text-right will-change-transform"
+          className="pointer-events-none absolute right-[clamp(1.5rem,5vw,4.8rem)] top-[clamp(1.6rem,6vh,3.5rem)] z-20 max-w-[min(24rem,29vw)] text-right will-change-transform"
           style={{
             opacity: textOpacity,
             transform: `translate3d(0, ${textTranslateY}px, 0)`,
           }}
         >
           <p
-            className="text-[0.7rem] uppercase tracking-[0.32em] text-white/58"
+            className="editorial-kicker text-white/56"
             style={{ opacity: textLetterOpacity }}
           >
             {section.eyebrow}
           </p>
-          <h2 className="mt-3 text-balance text-[clamp(2rem,3.3vw,3.45rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-white/96">
+          <h2 className="editorial-title editorial-title-section mt-3 ml-auto max-w-[13ch] text-white/95">
             {section.title}
           </h2>
-          <p className="mt-4 ml-auto max-w-[17.5rem] text-sm leading-7 text-white/66">
+          <p className="editorial-body mt-4 ml-auto max-w-[18.75rem] text-white/68">
             {section.description}
           </p>
         </header>

@@ -19,6 +19,8 @@ npm run start
 npm run lint
 npm run typecheck
 npm run format
+npm run perf:optimize-assets
+npm run perf:asset-report
 ```
 
 ## 当前目录结构
@@ -65,6 +67,21 @@ tests/                profiling 与验证脚本
 - Hero 3D 与第二屏官方资产清单见 [docs/asset-attribution.md](./docs/asset-attribution.md)。
 - 运行时只读取 `public/` 下的本地模型、纹理、第二屏 PNG 和图形资源；外部来源链接只保留在文档中。
 - 第三屏当前不再依赖外部图片卡面，视觉由配置、CSS 渐变、程序化 code rows 和粒子动画共同生成。
+
+## 性能与优化产物
+
+- 运行时重资源优先从 `public/optimized/` 读取；原始源资源继续保留在 `public/` 作为可回滚输入。
+- 当源模型或贴图更新后，先重新生成优化产物：
+
+```bash
+npm run perf:optimize-assets
+npm run perf:asset-report
+```
+
+- 当前重场景还带有开发态性能打点：
+  - Hero 走 `lib/hero-profiler.ts`
+  - Astronaut / Firewall 走 `lib/scene-performance.ts`
+- 第二页和 Firewall 页已经支持睡眠后复用已准备好的场景资产，不会在每次回访时重复走整套深准备流程。
 
 ## 架构约定
 

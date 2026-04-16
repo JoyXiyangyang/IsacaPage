@@ -5,6 +5,8 @@ import { Canvas } from "@react-three/fiber";
 
 import type { FirewallShowcaseLifecycleState } from "@/hooks/use-firewall-showcase-lifecycle";
 import { FirewallShowcaseScene } from "@/components/three/firewall-showcase-scene";
+import { logThreeDiagnostic } from "@/lib/dev-diagnostics";
+import { markScenePerformance, measureScenePerformance } from "@/lib/scene-performance";
 import type { FirewallShowcaseSceneConfig, MotionConfig } from "@/src/config";
 
 type FirewallShowcaseCanvasProps = {
@@ -24,6 +26,7 @@ export function FirewallShowcaseCanvas({
     typeof document === "undefined" ? true : !document.hidden,
   );
   const activitySummaryRef = useRef<string | null>(null);
+  const wakeMeasuredRef = useRef(false);
   const renderActive = lifecycle === "active";
   const frameloop = !tabVisible || lifecycle === "sleeping" ? "never" : "always";
 
@@ -45,21 +48,31 @@ export function FirewallShowcaseCanvas({
   }, []);
 
   useEffect(() => {
-    if (process.env.NODE_ENV === "production") {
-      return;
-    }
-
     const summary = [lifecycle, frameloop, tabVisible ? "visible" : "hidden"].join("::");
-    if (activitySummaryRef.current === summary) {
+    if (activitySummaryRef.current !== summary) {
+      activitySummaryRef.current = summary;
+      logThreeDiagnostic("info", "Firewall canvas activity", {
+        lifecycle,
+        frameloop,
+        tabVisible,
+      });
+    }
+
+    if (lifecycle === "sleeping") {
+      wakeMeasuredRef.current = false;
       return;
     }
 
-    activitySummaryRef.current = summary;
-    console.info("Firewall canvas activity", {
-      lifecycle,
-      frameloop,
-      tabVisible,
-    });
+    if (tabVisible && !wakeMeasuredRef.current) {
+      markScenePerformance("firewall", "wake-ready");
+      measureScenePerformance(
+        "firewall",
+        "wake-duration",
+        "wake-start",
+        "wake-ready",
+      );
+      wakeMeasuredRef.current = true;
+    }
   }, [frameloop, lifecycle, tabVisible]);
 
   return (

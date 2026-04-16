@@ -2,6 +2,7 @@
 
 import { RefObject, useEffect, useState } from "react";
 
+import { markScenePerformance } from "@/lib/scene-performance";
 import type { MotionConfig } from "@/src/config";
 
 export type FirewallShowcaseLifecycleState = "active" | "sleeping";
@@ -37,6 +38,14 @@ export function useFirewallShowcaseLifecycle(
     const commit = (next: FirewallShowcaseLifecycleState) => {
       if (next === currentState) {
         return;
+      }
+
+      if (currentState === "sleeping" && next === "active") {
+        markScenePerformance("firewall", "wake-start");
+      }
+
+      if (currentState === "active" && next === "sleeping") {
+        markScenePerformance("firewall", "sleep-start");
       }
 
       currentState = next;

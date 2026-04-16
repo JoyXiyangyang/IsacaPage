@@ -320,7 +320,7 @@ export function NarrativeMotionSection({
           }}
         >
           <Image
-            src="/png/parallax8.png"
+            src="/optimized/png/parallax8.png"
             alt=""
             fill
             sizes="100vw"
@@ -340,11 +340,11 @@ export function NarrativeMotionSection({
             transform: `translate3d(0, ${INITIAL_COPY_OFFSET_PX}px, 0)`,
           }}
         >
-          <div className="text-[10px] tracking-[0.34em] text-white/28">{section.eyebrow}</div>
-          <div className="mt-3 text-[clamp(1.08rem,1.9vw,1.88rem)] font-semibold leading-[1.03] text-white/84">
+          <div className="editorial-kicker text-white/34">{section.eyebrow}</div>
+          <div className="editorial-title editorial-title-compact mt-3 text-white/86">
             {section.headline}
           </div>
-          <div className="mt-5 text-[10px] tracking-[0.18em] text-white/48">{section.exitHint}</div>
+          <div className="editorial-meta mt-5 text-white/52">{section.exitHint}</div>
         </div>
       </div>
     </section>

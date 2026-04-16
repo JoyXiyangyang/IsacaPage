@@ -316,7 +316,7 @@ export const heroSceneConfig = {
   },
   backgroundLayers: {
     starfield: {
-      spriteUrl: "/textures/hero/space/star-soft.svg",
+      spriteUrl: "/optimized/textures/hero/space/star-soft.svg",
       primaryCount: 112,
       clusterCount: 18,
       spread: 30,
@@ -332,7 +332,7 @@ export const heroSceneConfig = {
     texturedLayers: [
       {
         key: "nebula-soft-main",
-        textureUrl: "/textures/hero/space/nebula-soft-main.svg",
+        textureUrl: "/optimized/textures/hero/space/nebula-soft-main.svg",
         color: "#ffffff",
         opacity: 0.92,
         position: [0.12, 0.18, -17.8],
@@ -345,7 +345,7 @@ export const heroSceneConfig = {
       },
       {
         key: "nebula-soft-haze",
-        textureUrl: "/textures/hero/space/nebula-soft-haze.svg",
+        textureUrl: "/optimized/textures/hero/space/nebula-soft-haze.svg",
         color: "#ffffff",
         opacity: 0.48,
         position: [7.1, -0.12, -15.6],
@@ -358,7 +358,7 @@ export const heroSceneConfig = {
       },
     ],
     farTraffic: {
-      spriteUrl: "/textures/hero/space/traffic-streak.svg",
+      spriteUrl: "/optimized/textures/hero/space/traffic-streak.svg",
       count: 0,
       spread: 6.4,
       depth: 8.2,
@@ -394,11 +394,11 @@ export const heroSceneConfig = {
           "Official NASA Earth day, cloud, and night maps resized locally to 2K for the homepage hero and combined with locally derived normal and roughness maps.",
       },
       textures: {
-        albedoUrl: "/textures/hero/earth-day.jpg",
-        cloudUrl: "/textures/hero/earth-clouds.jpg",
-        normalUrl: "/textures/hero/earth-normal.png",
-        roughnessUrl: "/textures/hero/earth-roughness.png",
-        emissiveUrl: "/textures/hero/earth-night.jpg",
+        albedoUrl: "/optimized/textures/hero/earth-day.jpg",
+        cloudUrl: "/optimized/textures/hero/earth-clouds.jpg",
+        normalUrl: "/optimized/textures/hero/earth-normal.png",
+        roughnessUrl: "/optimized/textures/hero/earth-roughness.png",
+        emissiveUrl: "/optimized/textures/hero/earth-night.jpg",
       },
       full: {
         position: [-6.48, 0.88, -12.08],
@@ -414,7 +414,7 @@ export const heroSceneConfig = {
       rimStrength: 1.04,
     },
     station: {
-      modelUrl: "/models/hero/gateway-core.gltf",
+      modelUrl: "/optimized/models/hero/gateway-core.gltf",
       credit: {
         name: "Gateway Lunar Space Station 3D Model",
         author: "NASA Conceptual Image Lab",
@@ -422,7 +422,7 @@ export const heroSceneConfig = {
         notes: "Converted locally from the original gateway-core.glb into gateway-core.gltf + gateway-core.bin + external PNG textures so each runtime asset stays under the 24 MB cap while preserving the original material chains and hero composition.",
       },
       surfaceTextures: {
-        hullUrl: "/textures/hero/station-hull.svg",
+        hullUrl: "/optimized/textures/hero/station-hull.svg",
       },
       materialRepair: {
         fallbackMaterialNames: ["Default"],
@@ -472,7 +472,7 @@ export const heroSceneConfig = {
       spinBlendMode: "ping-pong",
     },
     astronaut: {
-      modelUrl: "/models/hero/astronaut-eva-realistic.glb",
+      modelUrl: "/optimized/models/hero/astronaut-eva-realistic.glb",
       credit: {
         name: "Extravehicular Mobility Unit 3D Model",
         author: "NASA Johnson Space Center / NASA 3D Resources",

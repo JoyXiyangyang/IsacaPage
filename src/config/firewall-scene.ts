@@ -52,7 +52,7 @@ export const firewallSceneConfig = {
     hazeRight: "rgba(255, 112, 150, 0.10)",
   },
   model: {
-  url: "/models/firewall/8609caf1cd8c452eb7b6d4ca4228fcd0_Textured.gltf",
+  url: "/optimized/models/firewall/8609caf1cd8c452eb7b6d4ca4228fcd0_Textured.gltf",
   targetSize: 22,
   alphaTest: 0.42,
 

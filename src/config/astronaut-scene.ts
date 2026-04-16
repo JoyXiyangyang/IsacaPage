@@ -309,7 +309,7 @@ export const astronautSceneConfig = {
     halo: "rgba(241, 236, 255, 0.18)",
     hazeTop: "rgba(255, 186, 226, 0.2)",
     materialBackdrop: {
-      textureUrl: "/models/sence/NightSkyHDRI008_2K_TONEMAPPED.jpg",
+      textureUrl: "/optimized/models/sence/NightSkyHDRI008_2K_TONEMAPPED.jpg",
       tint: "#ffffff",
       opacity: 0.96,
       depthOffset: 5.8,
@@ -692,7 +692,7 @@ export const astronautSceneConfig = {
       },
       textureAnisotropy: 12,
     },
-    bindingUrl: "/models/astronaut/d6ac4001ad4f45aeab498bdde1b7ec5f.gltf",
-    texturedUrl: "/models/astronaut/d6ac4001ad4f45aeab498bdde1b7ec5f_Textured.gltf",
+    bindingUrl: "/optimized/models/astronaut/d6ac4001ad4f45aeab498bdde1b7ec5f.gltf",
+    texturedUrl: "/optimized/models/astronaut/d6ac4001ad4f45aeab498bdde1b7ec5f_Textured.gltf",
   },
 } as const satisfies AstronautShowcaseSceneConfig;
