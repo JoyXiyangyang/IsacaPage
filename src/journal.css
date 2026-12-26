@@ -1,0 +1,359 @@
+#whale-journal {
+  --paper: #fbf4dc;
+  --ink: #193f41;
+  --tide: #246363;
+  --ochre: #b38b48;
+  --red: #ad472b;
+  --serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', STSong, SimSun, serif;
+  --pen: 'Kaiti SC', KaiTi, STKaiti, 'FangSong', var(--serif);
+  --unit: min(0.91vw, 1.44vh, 11.6px);
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: radial-gradient(ellipse, #092f393d 0%, #031e29c9 110%);
+  backdrop-filter: blur(9px) saturate(0.75);
+  pointer-events: auto;
+  cursor: auto;
+  font: 500 max(14px, calc(1.67 * var(--unit)))/1.55 var(--serif);
+  letter-spacing: 0.03em;
+  text-shadow: none;
+}
+
+#whale-journal[hidden] {
+  display: none;
+}
+#whale-journal *,
+#whale-journal *::before,
+#whale-journal *::after {
+  box-sizing: border-box;
+}
+#whale-journal button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  margin: 0;
+  padding: 0.52em 0.65em;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  transition:
+    background-color 0.18s,
+    color 0.18s;
+}
+#whale-journal button:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}
+#whale-journal button:disabled {
+  cursor: default;
+  opacity: 0.34;
+}
+#whale-journal svg {
+  display: block;
+  flex-shrink: 0;
+}
+#whale-journal .folio-book {
+  position: relative;
+  display: grid;
+  width: calc(100 * var(--unit));
+  height: calc(59 * var(--unit));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: calc(1.1 * var(--unit)) calc(1.55 * var(--unit)) calc(1.7 * var(--unit));
+  border: 2px solid #8f773f;
+  border-radius: calc(1.36 * var(--unit));
+  box-shadow:
+    inset 0 0 0 2px #285658,
+    inset 0 0 0 4px #102e30,
+    0 3px #122e30,
+    0 12px 20px #061d1f56,
+    0 40px 90px #03212673;
+  background: linear-gradient(90deg, #1e4847, #2b5d59 46%, #102d31 50%, #2b5d59 55%, #1e4847);
+  animation: folio-open 0.36s cubic-bezier(0.22, 0.88, 0.28, 1);
+}
+#whale-journal .folio-book > section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: calc(3.5 * var(--unit)) calc(4.3 * var(--unit)) calc(2 * var(--unit));
+  background:
+    linear-gradient(
+      var(--gutter),
+      #78542263 0%,
+      #82614318 4.2%,
+      #fffef944 9%,
+      transparent 17%,
+      transparent 93%,
+      #93621214 100%
+    ),
+    radial-gradient(ellipse at var(--light), #fffcf0 7%, #f9f0d5 72%, #eeddb7);
+  box-shadow:
+    inset 0 0 20px #76562c13,
+    0 1px 1px #d0b98b,
+    0 3px 0 #efdeba,
+    0 4px 0 #ad926a,
+    0 6px 0 #e4d0a4,
+    0 7px 6px #2620118f;
+}
+#whale-journal .folio-book > section::before {
+  position: absolute;
+  inset: 0;
+  opacity: 0.09;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 164 164' width='164' height='164' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='fiber'%3E%3CfeTurbulence baseFrequency='.57' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23fiber)' opacity='.86'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+#whale-journal .folio-book > section::after {
+  content: '';
+  position: absolute;
+  inset: calc(1.34 * var(--unit));
+  border: 1px solid #a784482f;
+  border-radius: inherit;
+  pointer-events: none;
+}
+#whale-journal .folio-book > section::before {
+  content: '';
+}
+#whale-journal .folio-index {
+  --gutter: to left;
+  --light: 33% 45%;
+  border-radius: 7px 7% 4% 10px / 5px 8px 4px 10px;
+}
+#whale-journal .folio-leaf {
+  --gutter: to right;
+  --light: 67% 45%;
+  border-radius: 7% 7px 10px 4% / 8px 5px 10px 4px;
+}
+#whale-journal .folio-leaf .folio-close {
+  position: absolute;
+  z-index: 1;
+  right: calc(3.4 * var(--unit));
+  top: calc(-1.4 * var(--unit));
+  width: max(34px, calc(4.3 * var(--unit)));
+  height: max(49px, calc(6.5 * var(--unit)));
+  padding: 0 0 calc(0.6 * var(--unit));
+  background: linear-gradient(90deg, #822f20, #c05e3d 10%, #b04c30 89%, #912b15);
+  color: #fff4d5;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+  transition:
+    transform 0.22s,
+    filter 0.22s;
+}
+#whale-journal .folio-close::before {
+  position: absolute;
+  inset: 0 3px;
+  content: '';
+  border-inline: 1px dashed #f6cd926e;
+}
+#whale-journal .folio-close:hover {
+  filter: brightness(1.12);
+  transform: scaleY(1.08);
+}
+#whale-journal .folio-close:focus-visible {
+  outline-color: var(--paper);
+}
+#whale-journal header {
+  display: grid;
+  justify-items: center;
+  gap: calc(0.5 * var(--unit));
+  padding-bottom: calc(2.1 * var(--unit));
+}
+#whale-journal .folio-crest {
+  color: var(--tide);
+  width: 54%;
+}
+#whale-journal h2,
+#whale-journal h3,
+#whale-journal p {
+  margin: 0;
+}
+#whale-journal h2 {
+  color: var(--ink);
+  font: 700 calc(3.4 * var(--unit))/1.4 var(--serif);
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+}
+#whale-journal .folio-subtitle,
+#whale-journal .folio-place {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.7em;
+  letter-spacing: 0.21em;
+  color: var(--red);
+  font-size: max(12px, calc(1.35 * var(--unit)));
+  font-weight: 600;
+}
+#whale-journal .folio-subtitle::before,
+#whale-journal .folio-subtitle::after {
+  content: '';
+  display: block;
+  height: 1px;
+  width: calc(5 * var(--unit));
+  background: var(--ochre);
+}
+#whale-journal nav {
+  margin-top: calc(1.3 * var(--unit));
+  padding: 0 0.4em 0.2em;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b2925c60 transparent;
+}
+#whale-journal nav button {
+  width: 100%;
+  min-height: calc(4.7 * var(--unit));
+  padding: 0.6em 0.7em;
+  border-bottom: 1px solid #ac8d4c49;
+  text-align: left;
+}
+#whale-journal nav button svg,
+#whale-journal .folio-place svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+#whale-journal nav button small {
+  font-size: 0.76em;
+  color: #536860;
+}
+#whale-journal nav button i {
+  flex: 1;
+  border-top: 1px dotted #93744456;
+}
+#whale-journal nav button[aria-current='page'] {
+  color: var(--red);
+  font-weight: 700;
+  background: linear-gradient(100deg, #d1975140, #e5bb791a);
+  box-shadow: inset 3px 0 var(--red);
+}
+#whale-journal nav button:hover,
+#whale-journal footer button:enabled:hover {
+  background-color: #d9b87542;
+  color: var(--red);
+}
+#whale-journal .folio-blank {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#whale-journal .folio-blank .folio-rose {
+  height: calc(11 * var(--unit));
+  opacity: 0.16;
+}
+#whale-journal nav:has(button:nth-child(5)) + .folio-blank {
+  display: none;
+}
+#whale-journal.folio-empty .folio-blank .folio-rose {
+  height: calc(22 * var(--unit));
+  color: #94703b;
+  opacity: 0.44;
+}
+#whale-journal article {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+#whale-journal .folio-place {
+  color: var(--tide);
+  gap: 0.45em;
+  margin-bottom: calc(1.2 * var(--unit));
+}
+#whale-journal .folio-plate {
+  width: 108%;
+  height: calc(26.3 * var(--unit));
+  flex-shrink: 1;
+  min-height: 0;
+  overflow: visible;
+  animation: folio-ink 0.3s ease-out;
+}
+#whale-journal h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  margin-top: calc(1.1 * var(--unit));
+  font: 700 max(17px, calc(2.6 * var(--unit)))/1.4 var(--serif);
+  letter-spacing: 0.07em;
+}
+#whale-journal h3::before,
+#whale-journal h3::after {
+  display: block;
+  content: '';
+  width: 0.22em;
+  height: 0.22em;
+  background: var(--ochre);
+  transform: rotate(45deg);
+}
+#whale-journal p {
+  margin-top: calc(1.25 * var(--unit));
+  color: #304e4a;
+  font: 500 max(13px, calc(1.72 * var(--unit)))/1.85 var(--pen);
+}
+#whale-journal footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #b18d4a48;
+  font-size: max(12px, calc(1.42 * var(--unit)));
+  padding-top: calc(0.65 * var(--unit));
+}
+#whale-journal footer .folio-rose {
+  width: calc(3.5 * var(--unit));
+  color: var(--ochre);
+}
+#whale-journal footer button svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+#whale-journal.folio-single footer button {
+  visibility: hidden;
+}
+@keyframes folio-open {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.98);
+  }
+}
+@keyframes folio-ink {
+  from {
+    opacity: 0.35;
+    transform: translateX(3px);
+  }
+}
+@media (max-width: 820px), (max-height: 530px) {
+  #whale-journal {
+    --unit: min(0.96vw, 1.6vh);
+  }
+  #whale-journal .folio-book > section {
+    padding: 3% 7% 4%;
+  }
+  #whale-journal nav button {
+    gap: 0.4em;
+  }
+  #whale-journal nav button small {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #whale-journal .folio-book,
+  #whale-journal .folio-plate {
+    animation: none;
+  }
+}
