@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192" role="img" aria-labelledby="title">
+  <title id="title">云上海志 · 鲸尾与北辰</title>
+  <defs>
+    <linearGradient id="sea" x1=".13" y1="0" x2=".8" y2="1">
+      <stop stop-color="#116087"/>
+      <stop offset=".55" stop-color="#063650"/>
+      <stop offset="1" stop-color="#04253a"/>
+    </linearGradient>
+    <linearGradient id="fin" x2=".1" y2="1">
+      <stop stop-color="#fff9df"/>
+      <stop offset=".55" stop-color="#ffdc8c"/>
+      <stop offset="1" stop-color="#efaa49"/>
+    </linearGradient>
+    <linearGradient id="current" x2="1" y2=".25">
+      <stop stop-color="#50b8cd"/>
+      <stop offset=".52" stop-color="#aaf7e9"/>
+      <stop offset="1" stop-color="#40bcc6"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#sea)"/>
+  <path d="M24 96a72 72 0 0 1 58-70.6M110 25.4A72 72 0 0 1 168 96M38 139a72 72 0 0 0 116 0" fill="none" stroke="#7fd6de" stroke-width="3" stroke-linecap="round"/>
+  <path d="m96 11 5 19 13 4-13 4-5 19-5-19-13-4 13-4Z" fill="#ffdd90"/>
+  <path d="M96 82C83 63 66 68 42 49c4 23 15 36 34 44 10 5 14 10 14 22l13 5c-1-15 3-22 14-27 18-8 29-21 33-44-24 19-41 14-54 33Z" fill="url(#fin)"/>
+  <path d="M55 65c8 15 21 17 33 25C78 77 68 77 55 65Zm82 0c-8 15-21 17-33 25 10-13 20-13 33-25Z" fill="#cb823d" opacity=".67"/>
+  <path d="M19 118q31-32 77-12t77-1v13q-31 31-77 11t-77 2Z" fill="#07344e"/>
+  <path d="M17 121c24-25 50-25 81-12s56 12 77-6c-13 25-43 31-81 16s-56-10-77 2Z" fill="url(#current)"/>
+  <path d="M42 132c13-11 30-10 53-1 19 8 35 11 55 4-16 14-37 14-57 5-22-9-33-12-51-8Z" fill="#49b4cd"/>
+</svg>
