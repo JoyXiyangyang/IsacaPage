@@ -1,13 +1,13 @@
 <div align="center">
-  <a href="https://isaca.run/"><img src="./docs/images/logo.svg" width="80" height="80" alt="云上海志标志，北辰下的鲸尾与海浪"></a>
+  <a href="https://isaca.run/"><img src="https://github.com/user-attachments/assets/4753acf3-bf21-4be1-9faa-3fbdb22a6a7b" width="80" height="80" alt="云上海志标志，北辰下的鲸尾与海浪"></a>
   <h1>云上海志 · Skybound Atlas</h1>
   <p>用 Three.js 探索 3D 网页的可能，让访客走进一片倒悬在天空的海。</p>
   <p>
-    <a href="./package.json"><img src="https://img.shields.io/badge/version-0.1.0-087E88?style=flat-square" alt="版本 0.1.0"></a>
-    <a href="./package-lock.json"><img src="https://img.shields.io/badge/Three.js-r180-235574?style=flat-square&amp;logo=threedotjs&amp;logoColor=white" alt="Three.js r180"></a>
-    <a href="./tsconfig.json"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="TypeScript 5.9"></a>
-    <a href="./vite.config.ts"><img src="https://img.shields.io/badge/Vite-7-7053C6?style=flat-square&amp;logo=vite&amp;logoColor=white" alt="Vite 7"></a>
-    <a href="./src/view.ts"><img src="https://img.shields.io/badge/WebGL-2-B45339?style=flat-square&amp;logo=webgl&amp;logoColor=white" alt="WebGL 2"></a>
+    <a href="./package.json"><img src="https://github.com/user-attachments/assets/a8375930-c0e5-4e57-acde-656269d3f4f9" alt="版本 0.1.0"></a>
+    <a href="./package-lock.json"><img src="https://github.com/user-attachments/assets/2cc80e99-429e-4834-b840-76b46d2945df" alt="Three.js r180"></a>
+    <a href="./tsconfig.json"><img src="https://github.com/user-attachments/assets/3fa52d10-6528-4859-a076-bb2271c6074e" alt="TypeScript 5.9"></a>
+    <a href="./vite.config.ts"><img src="https://github.com/user-attachments/assets/70c5aaa2-e958-4678-a8b0-e12368f230cc" alt="Vite 7"></a>
+    <a href="./src/view.ts"><img src="https://github.com/user-attachments/assets/8dc3f67a-44ed-423e-b727-df0ebbe6ebba" alt="WebGL 2"></a>
   </p>
   <p>
     <strong><a href="https://isaca.run/">在线演示 · isaca.run</a></strong> ·
@@ -23,16 +23,16 @@
 
 **云上海志** 是一个面向桌面浏览器的交互式 3D 网页项目。在首个世界 **《倒悬鲸海》（Ocean Above）** 中，你可以循着钟声走进村庄，跟随鲸影来到观鲸台，再乘着向上飘的雨飞往灯塔。沿途的发现会按相遇顺序写进一本手绘冒险手记。
 
-[![《倒悬鲸海》实机画面，旅人站在风铃岬的岔路口，巨鲸从倒悬的海面下游过](./docs/images/start.jpg)](https://isaca.run/)
+[![《倒悬鲸海》实机画面，旅人站在风铃岬的岔路口，巨鲸从倒悬的海面下游过](https://github.com/user-attachments/assets/a10afb30-82e9-4399-a542-ea7892984431)](https://isaca.run/)
 
 <details>
 <summary>查看钟楼村、观鲸台、白帆栈道和潮洞的实机画面</summary>
 
 | 钟楼村 · 窗下的柔影 | 观鲸台 · 巨鲸掠过栈桥 |
 | :---: | :---: |
-| [![钟楼村的木窗、花箱与石板路](./docs/images/village.jpg)](./docs/images/village.jpg) | [![观鲸台上方的巨鲸和黄铜望远镜](./docs/images/pier.jpg)](./docs/images/pier.jpg) |
+| [![钟楼村的木窗、花箱与石板路](https://github.com/user-attachments/assets/30d51f71-41d5-4201-879a-a02a38d3a6fd)](./docs/images/village.jpg) | [![观鲸台上方的巨鲸和黄铜望远镜](https://github.com/user-attachments/assets/c96b7410-3d6e-4934-9f61-eb5d6774872e)](./docs/images/pier.jpg) |
 | **白帆栈道 · 木作与帆影** | **潮洞 · 沿岩壁上升的气泡** |
-| [![白帆下的栈道、木桩与栏绳](./docs/images/boardwalk.jpg)](./docs/images/boardwalk.jpg) | [![潮洞中的湿石、水面和气泡](./docs/images/cave.jpg)](./docs/images/cave.jpg) |
+| [![白帆下的栈道、木桩与栏绳](https://github.com/user-attachments/assets/067b8093-2a0e-4e76-8d0c-25fd1b194ed8)](./docs/images/boardwalk.jpg) | [![潮洞中的湿石、水面和气泡](https://github.com/user-attachments/assets/115c5466-23f6-46c8-b76e-ad245adee95f)](./docs/images/cave.jpg) |
 
 </details>
 
