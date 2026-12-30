@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>回声浅湾 · 夜光孢林 — 云上海志</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/spore/bay.css" />
+  </head>
+  <body>
+    <canvas id="bay" aria-label="回声浅湾，第三人称探索场景"></canvas>
+    <div id="loading" role="status">正在进入夜光孢林</div>
+    <div id="hud" hidden>
+      <header>
+        <svg viewBox="0 0 60 60" width="51" height="51" fill="none" stroke="currentColor">
+          <circle cx="30" cy="30" r="18" />
+          <ellipse cx="30" cy="30" rx="30" ry="8" transform="rotate(-34,30,30)" />
+          <path d="M30 4 Q31 25 40 27 Q31 28 30 39 Q29 28 20 27 Q29 25 30 4" fill="currentColor" />
+          <circle cx="13" cy="17" r="1.5" fill="currentColor" />
+          <circle cx="40" cy="52" r="1.5" fill="currentColor" />
+        </svg>
+        <div>回声浅湾<small>夜 光 孢 林　·　01</small></div>
+      </header>
+      <button id="book">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 4Q8 3 12 6Q16 3 21 4V20Q16 18 12 21Q8 18 3 20ZM12 6V21" /></svg
+        >手记 <kbd>J</kbd>
+      </button>
+      <div id="prompt" role="status"></div>
+      <button id="gear" aria-label="暂停与操作指南">菜单 <kbd>Esc</kbd></button>
+    </div>
+    <div id="panel" hidden>
+      <section id="pause">
+        <small>E C H O　 B A Y</small>
+        <h1>回声浅湾</h1>
+        <div class="list">
+          <div>移动 · 慢行 · 冲刺 <span>WASD　 X　 Shift</span></div>
+          <div>环视 · 拉近 <span>拖动鼠标　 滚轮</span></div>
+          <div>锁定视角 · 解除 <span>双击画面　 Esc</span></div>
+          <div>跳跃 · 翻越低岩 <span>Space</span></div>
+          <div>互动 · 观察手记 <span>E　 J</span></div>
+          <div>全屏 · 隐藏界面 <span>F　 H</span></div>
+        </div>
+        <button id="resume">继续探索</button><button id="return">回到起点</button
+        ><button id="mute">环境音</button>
+      </section>
+      <article id="journal" hidden>
+        <small>夜光孢林　 /　科考手记</small>
+        <p id="empty">还没有记录。试试走近水边的花苞。</p>
+        <section id="page" hidden>
+          <svg viewBox="0 0 340 160" width="100%" id="sketch" fill="none" stroke="currentColor">
+            <defs>
+              <linearGradient id="wash" x2="0" y2="1">
+                <stop stop-color="#fde39b" />
+                <stop offset="1" stop-color="#929bd2" />
+              </linearGradient>
+              <g id="bloom">
+                <path
+                  fill="url(#wash)"
+                  d="M0 0 Q-38 -14 -52 -66 Q-44 -72 -29 -58 Q-33 -72 -14 -74 Q3 -68 5 -53 Q25 -75 35 -68 L28 -52 Q42 -62 58 -53 Q32 -8 0 0Z"
+                />
+                <path
+                  d="M0 0 Q-1 -61 -29 -58 M0 0 Q2 -45 28 -52 M5 -53 Q-1 -35 0 0 M-38 -56 Q-12 -38 0 0 Q15 -46 45 -51 M-26 -59 Q-6 -39 0 0 Q8 -40 24 -60 M-31 -38 Q-18 -9 0 0 Q28 -12 40 -40"
+                />
+                <path
+                  d="M-9 -38 Q-12 -71 -18 -86 M-3 -44 Q-4 -76 0 -92 M9 -42 Q10 -72 17 -81 M12 -39 Q20 -71 30 -79"
+                />
+                <g fill="#cc9146">
+                  <ellipse cx="-18" cy="-86" rx="2" ry="4" />
+                  <ellipse cy="-92" rx="2" ry="4" />
+                  <ellipse cx="17" cy="-81" rx="2" ry="4" />
+                  <ellipse cx="30" cy="-79" rx="2" ry="4" />
+                </g>
+              </g>
+            </defs>
+            <path
+              fill="#698ba8"
+              opacity=".21"
+              stroke="none"
+              d="M20 115 Q137 90 222 108 T335 114 Q204 157 47 132Z"
+            />
+            <use href="#bloom" transform="translate(99,119) rotate(-9)" />
+            <use href="#bloom" transform="translate(248,105) rotate(9) scale(.65)" />
+            <path
+              stroke-width=".72"
+              d="M9 120 Q47 112 105 118 L79 123 L169 124 M186 104 Q239 101 293 105 L248 109 L327 111 M49 129 L134 130 L94 134 M170 113 L251 115 L210 117 M213 123 L288 122 M178 132 L203 133"
+            />
+            <path
+              stroke="#c08a45"
+              stroke-dasharray="2 4"
+              d="M112 116 Q177 182 241 107 M124 112 Q177 159 231 107"
+            />
+          </svg>
+          <h1>迟来的回声</h1>
+          <p>我刚碰到花心，整朵花便合拢了。</p>
+          <p>过了两次心跳，水那边的花也亮了起来。<br />也许，它们在水下牵着手。</p>
+        </section>
+        <button id="close">合上手记　J</button>
+      </article>
+    </div>
+    <div id="storage" role="alert"></div>
+    <script type="module" src="/src/spore/main.ts"></script>
+  </body>
+</html>
